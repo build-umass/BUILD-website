@@ -356,7 +356,7 @@ export default function AdminDashboard() {
       {status === 'authenticated' && (
         <div className="max-w-7xl mx-auto px-4 py-8">
           {/* Header */}
-          <div className="flex justify-between items-center mb-8">
+          <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
             <h1 className="text-4xl font-bold text-build-red-600">Admin Dashboard</h1>
             <button
               onClick={() => {
@@ -427,7 +427,7 @@ export default function AdminDashboard() {
 
           {/* Tabs */}
           <div className="mb-6 border-b-2 border-gray-200">
-            <div className="flex gap-6 overflow-x-auto">
+            <div className="flex flex-wrap gap-x-6 gap-y-2">
               {(['pipeline', 'ats-settings'] as const).map(tab => (
                 <button
                   key={tab}

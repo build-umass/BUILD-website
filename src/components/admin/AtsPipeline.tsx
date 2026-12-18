@@ -1,6 +1,7 @@
 import React, {
   useCallback,
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
@@ -32,6 +33,9 @@ type NotificationResult = {
   uncertain: number;
   remaining: number;
 };
+const PIPELINE_ROLES = ["product_manager", "software_developer"] as const;
+type StageFilters = Partial<Record<PipelineStage, CandidateFilters>>;
+
 const inputClass =
   "w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-build-red-600";
 const buttonClass =
@@ -41,9 +45,15 @@ export default function AtsPipeline() {
   const [candidates, setCandidates] = useState<Candidate[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [activeRole, setActiveRole] =
+    useState<CandidateRole>("product_manager");
   const [columnFilters, setColumnFilters] = useState<
-    Partial<Record<PipelineStage, CandidateFilters>>
-  >({});
+    Record<CandidateRole, StageFilters>
+  >({ product_manager: {}, software_developer: {} });
+  const roleTabsId = useId();
+  const roleTabs = useRef<Partial<Record<CandidateRole, HTMLButtonElement>>>(
+    {},
+  );
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [pending, setPending] = useState<string[]>([]);
   const [sending, setSending] = useState<EmailKind | null>(null);
@@ -156,7 +166,7 @@ export default function AtsPipeline() {
     const stage = kind === "interview" ? "Interview" : "Offer";
     if (
       !window.confirm(
-        `Send ${kind} emails to all unsent candidates in ${stage}? Board filters do not limit recipients. Saved templates for each position will be used.`,
+        `Send ${kind} emails to all unsent candidates in ${stage} across both positions? The selected tab and filters do not limit recipients. Saved templates for each position will be used.`,
       )
     )
       return;
@@ -189,37 +199,42 @@ export default function AtsPipeline() {
     }
   };
 
+  const roleCandidates = useMemo(
+    () => candidates.filter((candidate) => candidate.role === activeRole),
+    [candidates, activeRole],
+  );
+  const activeFilters = columnFilters[activeRole];
   const answerFields = useMemo(
     () =>
       Array.from(
         new Set(
-          candidates.flatMap((candidate) => Object.keys(candidate.answers)),
+          roleCandidates.flatMap((candidate) => Object.keys(candidate.answers)),
         ),
       ).sort((a, b) => answerLabel(a).localeCompare(answerLabel(b))),
-    [candidates],
+    [roleCandidates],
   );
   const gradYears = useMemo(
     () =>
       Array.from(
         new Set(
-          candidates
+          roleCandidates
             .map(({ answers }) => answers.graduatingYear)
             .filter((year): year is number => typeof year === "number"),
         ),
       ).sort((a, b) => a - b),
-    [candidates],
+    [roleCandidates],
   );
   const visible = useMemo(
     () =>
-      candidates.filter((candidate) =>
+      roleCandidates.filter((candidate) =>
         matchesCandidate(
           candidate,
-          columnFilters[candidate.stage] ?? EMPTY_FILTERS,
+          activeFilters[candidate.stage] ?? EMPTY_FILTERS,
         ),
       ),
-    [candidates, columnFilters],
+    [roleCandidates, activeFilters],
   );
-  const selected = candidates.find(
+  const selected = roleCandidates.find(
     (candidate) => candidateKey(candidate) === selectedKey,
   );
   const setColumnFilter = (
@@ -228,15 +243,49 @@ export default function AtsPipeline() {
   ) =>
     setColumnFilters((current) => ({
       ...current,
-      [stage]: { ...EMPTY_FILTERS, ...current[stage], ...values },
+      [activeRole]: {
+        ...current[activeRole],
+        [stage]: { ...EMPTY_FILTERS, ...current[activeRole][stage], ...values },
+      },
     }));
+
+  function selectRole(role: CandidateRole) {
+    setActiveRole(role);
+    setSelectedKey(null);
+    setDraggingOver(null);
+  }
+
+  function handleRoleTabKeyDown(
+    event: React.KeyboardEvent<HTMLButtonElement>,
+    role: CandidateRole,
+  ) {
+    let nextRole: CandidateRole;
+    switch (event.key) {
+      case "ArrowLeft":
+      case "ArrowRight":
+        nextRole =
+          role === PIPELINE_ROLES[0] ? PIPELINE_ROLES[1] : PIPELINE_ROLES[0];
+        break;
+      case "Home":
+        nextRole = PIPELINE_ROLES[0];
+        break;
+      case "End":
+        nextRole = PIPELINE_ROLES[1];
+        break;
+      default:
+        return;
+    }
+    event.preventDefault();
+    selectRole(nextRole);
+    roleTabs.current[nextRole]?.focus();
+  }
 
   function dropCandidate(event: React.DragEvent, stage: PipelineStage) {
     event.preventDefault();
     setDraggingOver(null);
     if (sendingRef.current) return;
     const key = event.dataTransfer.getData("text/plain");
-    const candidate = candidates.find((item) => candidateKey(item) === key);
+    const candidate = roleCandidates.find((item) => candidateKey(item) === key);
     if (candidate && candidate.stage !== stage)
       void update(candidate, { stage });
   }
@@ -272,8 +321,8 @@ export default function AtsPipeline() {
         <h3 className="font-bold text-gray-900">Email controls</h3>
         <p className="mt-1 text-sm text-gray-700">
           Send to all unsent candidates in the matching stage, across both
-          positions. Filters below do not change recipients. Configure templates
-          in ATS settings first.
+          positions, regardless of the selected tab or filters. Configure
+          templates in ATS settings first.
         </p>
         <div className="mt-3 flex flex-wrap gap-3">
           {(["interview", "offer"] as const).map((kind) => (
@@ -321,19 +370,61 @@ export default function AtsPipeline() {
           {error}
         </div>
       )}
+      <div
+        role="tablist"
+        aria-label="Recruiting pipelines"
+        className="flex flex-wrap gap-x-6 border-b border-gray-200"
+      >
+        {PIPELINE_ROLES.map((role) => (
+          <button
+            key={role}
+            ref={(element) => {
+              if (element) roleTabs.current[role] = element;
+              else delete roleTabs.current[role];
+            }}
+            id={`${roleTabsId}-${role}`}
+            type="button"
+            role="tab"
+            aria-selected={activeRole === role}
+            aria-controls={`${roleTabsId}-panel`}
+            tabIndex={activeRole === role ? 0 : -1}
+            onClick={() => selectRole(role)}
+            onKeyDown={(event) => handleRoleTabKeyDown(event, role)}
+            className={`border-b-2 px-2 py-3 text-sm font-semibold focus-visible:outline-build-red-600 ${activeRole === role ? "border-build-red-600 text-build-red-700" : "border-transparent text-gray-600 hover:text-gray-900"}`}
+          >
+            {ROLE_LABELS[role]}s
+          </button>
+        ))}
+      </div>
       {loading ? (
-        <p role="status" className="py-10 text-center text-gray-600">
-          Loading candidates…
-        </p>
-      ) : (
-        <>
-          <p className="text-sm text-gray-500">
-            {visible.length} of {candidates.length} candidates shown. Drag cards
-            or use their stage menu. Updates from other admins refresh every 20
-            seconds.
+        <div
+          id={`${roleTabsId}-panel`}
+          role="tabpanel"
+          aria-labelledby={`${roleTabsId}-${activeRole}`}
+          tabIndex={0}
+        >
+          <p role="status" className="py-10 text-center text-gray-600">
+            Loading candidates…
           </p>
-          <div className="overflow-x-auto pb-4" aria-label="Candidate pipeline">
-            <div className="grid min-w-[1740px] grid-cols-6 gap-4">
+        </div>
+      ) : (
+        <div
+          id={`${roleTabsId}-panel`}
+          role="tabpanel"
+          aria-labelledby={`${roleTabsId}-${activeRole}`}
+          tabIndex={0}
+          className="space-y-3"
+        >
+          <p className="text-sm text-gray-500">
+            {visible.length} of {roleCandidates.length} candidates shown. Drag
+            cards or use their stage menu. Updates from other admins refresh
+            every 20 seconds.
+          </p>
+          <div aria-label="Candidate pipeline">
+            <div
+              key={activeRole}
+              className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6"
+            >
               {PIPELINE_STAGES.map((stage) => {
                 const showTechnicalScore =
                   stage === "FINAL_REVIEW" ||
@@ -342,13 +433,12 @@ export default function AtsPipeline() {
                 const stageCandidates = visible.filter(
                   (candidate) => candidate.stage === stage,
                 );
-                const total = candidates.filter(
+                const total = roleCandidates.filter(
                   (candidate) => candidate.stage === stage,
                 ).length;
-                const stageFilters = columnFilters[stage] ?? EMPTY_FILTERS;
+                const stageFilters = activeFilters[stage] ?? EMPTY_FILTERS;
                 const hasFilters = Boolean(
                   stageFilters.search.trim() ||
-                  stageFilters.role ||
                   stageFilters.graduatingYear ||
                   stageFilters.hoursPerWeek ||
                   stageFilters.starredOnly ||
@@ -374,13 +464,13 @@ export default function AtsPipeline() {
                         setDraggingOver(null);
                     }}
                     onDrop={(event) => dropCandidate(event, stage)}
-                    className={`min-h-[360px] rounded-xl border p-3 ${draggingOver === stage ? "border-build-red-500 bg-build-red-50" : "border-gray-200 bg-gray-50"}`}
+                    className={`min-h-[360px] min-w-0 rounded-xl border p-3 ${draggingOver === stage ? "border-build-red-500 bg-build-red-50" : "border-gray-200 bg-gray-50"}`}
                   >
                     <div className="mb-3 flex items-center justify-between gap-2">
                       <h3 className="font-bold text-gray-900">
                         {STAGE_LABELS[stage]}
                       </h3>
-                      <span className="rounded-full bg-white px-2 py-1 text-xs text-gray-600">
+                      <span className="shrink-0 whitespace-nowrap rounded-full bg-white px-2 py-1 text-xs text-gray-600">
                         {stageCandidates.length} / {total}
                       </span>
                     </div>
@@ -407,27 +497,6 @@ export default function AtsPipeline() {
                             placeholder="Name, email, major, essay…"
                             className={`mt-1 ${inputClass}`}
                           />
-                        </label>
-                        <label className="block text-xs font-semibold">
-                          Position
-                          <select
-                            value={stageFilters.role}
-                            onChange={(event) =>
-                              setColumnFilter(stage, {
-                                role: event.target.value as CandidateRole | "",
-                              })
-                            }
-                            className={`mt-1 ${inputClass}`}
-                          >
-                            <option value="">All positions</option>
-                            {Object.entries(ROLE_LABELS).map(
-                              ([role, label]) => (
-                                <option key={role} value={role}>
-                                  {label}
-                                </option>
-                              ),
-                            )}
-                          </select>
                         </label>
                         <label className="block text-xs font-semibold">
                           Grad Year
@@ -566,13 +635,13 @@ export default function AtsPipeline() {
                               event.dataTransfer.effectAllowed = "move";
                             }}
                             onDragEnd={() => setDraggingOver(null)}
-                            className={`rounded-lg border border-gray-200 bg-white p-3 shadow-sm ${busy ? "opacity-60" : "cursor-grab"}`}
+                            className={`break-words rounded-lg border border-gray-200 bg-white p-3 shadow-sm ${busy ? "opacity-60" : "cursor-grab"}`}
                           >
                             <div className="flex items-start justify-between gap-2">
                               <button
                                 type="button"
                                 onClick={() => setSelectedKey(key)}
-                                className="text-left font-semibold text-gray-900 hover:text-build-red-700 hover:underline"
+                                className="min-w-0 text-left font-semibold text-gray-900 hover:text-build-red-700 hover:underline"
                               >
                                 {candidate.fullName}
                               </button>
@@ -586,7 +655,7 @@ export default function AtsPipeline() {
                                     starred: !candidate.starred,
                                   })
                                 }
-                                className={`text-xl leading-none ${candidate.starred ? "text-amber-500" : "text-gray-400"}`}
+                                className={`shrink-0 text-xl leading-none ${candidate.starred ? "text-amber-500" : "text-gray-400"}`}
                               >
                                 {candidate.starred ? "★" : "☆"}
                               </button>
@@ -648,7 +717,7 @@ export default function AtsPipeline() {
               })}
             </div>
           </div>
-        </>
+        </div>
       )}
       {selected && (
         <CandidateProfile

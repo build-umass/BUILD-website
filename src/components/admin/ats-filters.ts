@@ -1,8 +1,7 @@
-import type { Candidate, CandidateRole } from "../../types/ats";
+import type { Candidate } from "../../types/ats";
 
 export interface CandidateFilters {
   search: string;
-  role: CandidateRole | "";
   graduatingYear: string;
   hoursPerWeek: string;
   starredOnly: boolean;
@@ -13,7 +12,6 @@ export interface CandidateFilters {
 
 export const EMPTY_FILTERS: CandidateFilters = {
   search: "",
-  role: "",
   graduatingYear: "",
   hoursPerWeek: "",
   starredOnly: false,
@@ -71,7 +69,6 @@ export function matchesCandidate(
   candidate: Candidate,
   filters: CandidateFilters,
 ): boolean {
-  if (filters.role && candidate.role !== filters.role) return false;
   if (
     filters.graduatingYear &&
     candidate.answers.graduatingYear !== Number(filters.graduatingYear)

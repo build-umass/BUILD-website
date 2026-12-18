@@ -67,7 +67,7 @@ test('candidate mutation accepts only editable fields with bounded scores', () =
   ]) assert.equal(model.candidateUpdateSchema.safeParse({ ...identity, ...patch }).success, false);
 });
 
-test('answer, role, star and score filters compose without losing false or zero answers', () => {
+test('answer, star and score filters compose without losing false or zero answers', () => {
   const match = (patch, entry = candidate) => filters.matchesCandidate(entry, { ...filters.EMPTY_FILTERS, ...patch });
   assert.equal(match({ answerField: 'skillJava', answerValue: 'no' }), true);
   assert.equal(match({ answerField: 'skillPython', answerValue: 'true' }), true);
@@ -76,7 +76,6 @@ test('answer, role, star and score filters compose without losing false or zero 
   assert.equal(match({ answerField: 'confidenceGit', answerValue: '0' }), true);
   assert.equal(match({ answerField: 'leadershipExperience', answerValue: 'yes' }), false);
   assert.equal(match({ search: 'ALGORITHMS' }), true);
-  assert.equal(match({ role: 'product_manager' }), false);
   assert.equal(match({ starredOnly: true }), false);
   assert.equal(match({ minTechnicalScore: '0' }), false);
   assert.equal(match({ minTechnicalScore: '0' }, { ...candidate, technicalScore: 0 }), true);
