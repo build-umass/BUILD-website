@@ -420,10 +420,15 @@ export default function AtsPipeline() {
             cards or use their stage menu. Updates from other admins refresh
             every 20 seconds.
           </p>
-          <div aria-label="Candidate pipeline">
+          <div
+            role="region"
+            aria-label="Candidate pipeline"
+            tabIndex={0}
+            className="w-full min-w-0 max-w-full overflow-x-auto overscroll-x-none pb-4 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-build-red-600"
+          >
             <div
               key={activeRole}
-              className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6"
+              className="grid auto-cols-[minmax(15rem,1fr)] grid-flow-col items-start gap-4"
             >
               {PIPELINE_STAGES.map((stage) => {
                 const showTechnicalScore =

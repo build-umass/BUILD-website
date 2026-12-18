@@ -53,6 +53,8 @@ ATS_FROM_EMAIL="BUILD UMass <recruiting@your-verified-domain.example>"
 
 Use a verified sender/domain permitted by your Resend account. The existing contact-form sender and `PERSONAL_EMAIL` are unchanged. ATS settings displays an email configuration notice when either variable is absent; saving templates still works.
 
+For a local Resend delivery test, use `ATS_FROM_EMAIL="BUILD UMass <onboarding@resend.dev>"` and a Resend sending key in the Git-ignored `.env.local`. Restart the app with the local test database selected. Submit a synthetic application using `delivered@resend.dev` or the email address on your Resend account. To test interview and offer emails, move that applicant to the matching stage and confirm that it is the only eligible recipient before using the corresponding Pipeline control. Check the resulting deliveries in the [Resend dashboard](https://resend.com/emails). Use a verified domain before enabling email for real applicants.
+
 New applications attempt a confirmation only after their database write succeeds. A failed confirmation is logged without turning a successful submission into an error. Confirmations do not have an automatic background retry worker.
 
 There are four plain-text templates: interview and offer for each of Software Developer and Product Manager. Supported placeholders are `{{fullName}}`, `{{firstName}}`, `{{position}}`, and `{{email}}`. Add scheduling instructions or offer next steps before sending. Template edits apply to newly claimed notifications; retries retain the original payload.
