@@ -1,5 +1,6 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { prisma } from '../../../../database/db/prisma';
+import { sendApplicationConfirmation } from '../../../../database/db/models/ats-email';
 
 export default async function handler(
   req: NextApiRequest,
@@ -78,6 +79,8 @@ export default async function handler(
           confidenceDatabase: parseInt(data.confidenceDatabase),
         },
       });
+
+      await sendApplicationConfirmation({ ...application, role: 'software_developer' });
 
       return res.status(201).json({ success: true, id: application.id });
     } catch (error: any) {

@@ -1,0 +1,641 @@
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import {
+  Candidate,
+  CandidateRole,
+  CandidateUpdate,
+  EmailKind,
+  PIPELINE_STAGES,
+  PipelineStage,
+  ROLE_LABELS,
+  STAGE_LABELS,
+} from "../../types/ats";
+import CandidateProfile from "./CandidateProfile";
+import {
+  answerLabel,
+  candidateKey,
+  CandidateFilters,
+  EMPTY_FILTERS,
+  matchesCandidate,
+} from "./ats-filters";
+
+type NotificationResult = {
+  sent: number;
+  skipped: number;
+  failed: number;
+  uncertain: number;
+  remaining: number;
+};
+const inputClass =
+  "w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-build-red-600";
+const buttonClass =
+  "rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-semibold hover:bg-gray-50 disabled:opacity-50";
+
+export default function AtsPipeline() {
+  const [candidates, setCandidates] = useState<Candidate[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [filters, setFilters] = useState<CandidateFilters>({
+    ...EMPTY_FILTERS,
+  });
+  const [columnFilters, setColumnFilters] = useState<
+    Partial<Record<PipelineStage, CandidateFilters>>
+  >({});
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const [pending, setPending] = useState<string[]>([]);
+  const [sending, setSending] = useState<EmailKind | null>(null);
+  const [results, setResults] = useState<
+    Partial<Record<EmailKind, NotificationResult>>
+  >({});
+  const pendingRef = useRef(new Set<string>());
+  const revision = useRef(0);
+  const latestLoad = useRef(0);
+  const mounted = useRef(true);
+  const sendingRef = useRef(false);
+  const [draggingOver, setDraggingOver] = useState<PipelineStage | null>(null);
+
+  const load = useCallback(async () => {
+    if (pendingRef.current.size) return;
+    const version = revision.current;
+    const request = ++latestLoad.current;
+    try {
+      const response = await fetch("/api/admin/ats/candidates");
+      const payload = await response.json();
+      if (!response.ok)
+        throw new Error(payload.error || "Unable to load candidates.");
+      if (
+        mounted.current &&
+        request === latestLoad.current &&
+        version === revision.current
+      ) {
+        setCandidates(payload.candidates);
+      }
+    } catch (cause) {
+      if (mounted.current)
+        setError(
+          cause instanceof Error ? cause.message : "Unable to load candidates.",
+        );
+    } finally {
+      if (mounted.current) setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    mounted.current = true;
+    void load();
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") void load();
+    }, 20000);
+    return () => {
+      mounted.current = false;
+      window.clearInterval(timer);
+    };
+  }, [load]);
+
+  const update = async (
+    candidate: Candidate,
+    changes: CandidateUpdate,
+  ): Promise<boolean> => {
+    const key = candidateKey(candidate);
+    if (pendingRef.current.has(key)) return false;
+    pendingRef.current.add(key);
+    revision.current += 1;
+    setPending(Array.from(pendingRef.current));
+    setError("");
+    setCandidates((current) =>
+      current.map((item) =>
+        candidateKey(item) === key ? { ...item, ...changes } : item,
+      ),
+    );
+    try {
+      const response = await fetch("/api/admin/ats/candidates", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: candidate.id,
+          role: candidate.role,
+          ...changes,
+        }),
+      });
+      const payload = await response.json();
+      if (!response.ok)
+        throw new Error(payload.error || "Unable to save candidate.");
+      if (mounted.current)
+        setCandidates((current) =>
+          current.map((item) =>
+            candidateKey(item) === key ? payload.candidate : item,
+          ),
+        );
+      return true;
+    } catch (cause) {
+      if (mounted.current) {
+        setCandidates((current) =>
+          current.map((item) =>
+            candidateKey(item) === key ? candidate : item,
+          ),
+        );
+        setError(
+          cause instanceof Error
+            ? cause.message
+            : "Unable to save candidate. Please try again.",
+        );
+      }
+      return false;
+    } finally {
+      revision.current += 1;
+      pendingRef.current.delete(key);
+      if (mounted.current) setPending(Array.from(pendingRef.current));
+    }
+  };
+
+  const sendNotifications = async (kind: EmailKind) => {
+    if (sendingRef.current || pendingRef.current.size) return;
+    const stage = kind === "interview" ? "Interview" : "Offer";
+    if (
+      !window.confirm(
+        `Send ${kind} emails to all unsent candidates in ${stage}? Board filters do not limit recipients. Saved templates for each position will be used.`,
+      )
+    )
+      return;
+    sendingRef.current = true;
+    setSending(kind);
+    setError("");
+    try {
+      const response = await fetch("/api/admin/ats/notifications", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ kind }),
+      });
+      const payload = await response.json();
+      if (!response.ok)
+        throw new Error(
+          payload.error || `Unable to send ${kind} notifications.`,
+        );
+      if (mounted.current)
+        setResults((current) => ({ ...current, [kind]: payload }));
+    } catch (cause) {
+      if (mounted.current)
+        setError(
+          cause instanceof Error
+            ? cause.message
+            : "Unable to send notifications.",
+        );
+    } finally {
+      sendingRef.current = false;
+      if (mounted.current) setSending(null);
+    }
+  };
+
+  const answerFields = useMemo(
+    () =>
+      Array.from(
+        new Set(
+          candidates.flatMap((candidate) => Object.keys(candidate.answers)),
+        ),
+      ).sort((a, b) => answerLabel(a).localeCompare(answerLabel(b))),
+    [candidates],
+  );
+  const visible = useMemo(
+    () =>
+      candidates.filter((candidate) => matchesCandidate(candidate, filters)),
+    [candidates, filters],
+  );
+  const selected = candidates.find(
+    (candidate) => candidateKey(candidate) === selectedKey,
+  );
+  const setColumnFilter = (
+    stage: PipelineStage,
+    values: Partial<CandidateFilters>,
+  ) =>
+    setColumnFilters((current) => ({
+      ...current,
+      [stage]: { ...EMPTY_FILTERS, ...current[stage], ...values },
+    }));
+
+  function dropCandidate(event: React.DragEvent, stage: PipelineStage) {
+    event.preventDefault();
+    setDraggingOver(null);
+    if (sendingRef.current) return;
+    const key = event.dataTransfer.getData("text/plain");
+    const candidate = candidates.find((item) => candidateKey(item) === key);
+    if (candidate && candidate.stage !== stage)
+      void update(candidate, { stage });
+  }
+
+  return (
+    <div className="space-y-6 p-4 sm:p-6">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h2 className="text-2xl font-bold text-gray-900">
+            Recruiting pipeline
+          </h2>
+          <p className="mt-1 text-sm text-gray-600">
+            Move applicants between stages. Open a profile to review every
+            answer.
+          </p>
+        </div>
+        <button
+          type="button"
+          disabled={loading || pending.length > 0 || sending !== null}
+          onClick={() => {
+            setError("");
+            void load();
+          }}
+          className={buttonClass}
+        >
+          Refresh
+        </button>
+      </div>
+      <section
+        aria-label="Pipeline controls"
+        className="rounded-lg border border-build-red-100 bg-build-red-50 p-4"
+      >
+        <h3 className="font-bold text-gray-900">Email controls</h3>
+        <p className="mt-1 text-sm text-gray-700">
+          Send to all unsent candidates in the matching stage, across both
+          positions. Filters below do not change recipients. Configure templates
+          in ATS settings first.
+        </p>
+        <div className="mt-3 flex flex-wrap gap-3">
+          {(["interview", "offer"] as const).map((kind) => (
+            <button
+              key={kind}
+              type="button"
+              disabled={sending !== null || pending.length > 0 || loading}
+              onClick={() => void sendNotifications(kind)}
+              className="rounded-lg bg-build-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-build-red-700 disabled:opacity-50"
+            >
+              {sending === kind
+                ? "Sending…"
+                : results[kind]?.remaining
+                  ? `Continue ${kind} notifications (${results[kind]?.remaining})`
+                  : `Send ${kind} notifications`}
+            </button>
+          ))}
+        </div>
+        <div
+          aria-live="polite"
+          className="mt-2 space-y-2 text-sm text-gray-700"
+        >
+          {(["interview", "offer"] as const).map((kind) => {
+            const result = results[kind];
+            return result ? (
+              <p key={kind}>
+                <strong className="capitalize">{kind}:</strong> {result.sent}{" "}
+                sent, {result.skipped} skipped, {result.failed} failed,{" "}
+                {result.uncertain} requiring delivery review, {result.remaining}{" "}
+                remaining.
+                {result.failed > 0 &&
+                  " Failed deliveries can be retried with the send button."}
+                {result.uncertain > 0 &&
+                  " Check the delivery ledger and Resend before retrying uncertain deliveries; they are not automatically resent."}
+              </p>
+            ) : null;
+          })}
+        </div>
+      </section>
+      <div className="grid items-end gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <label className="text-sm font-semibold text-gray-700">
+          Search all answers
+          <input
+            type="search"
+            value={filters.search}
+            onChange={(e) =>
+              setFilters((current) => ({ ...current, search: e.target.value }))
+            }
+            placeholder="Name, email, major, essay…"
+            className={`mt-1 ${inputClass}`}
+          />
+        </label>
+        <label className="text-sm font-semibold text-gray-700">
+          Position
+          <select
+            value={filters.role}
+            onChange={(e) =>
+              setFilters((current) => ({
+                ...current,
+                role: e.target.value as CandidateRole | "",
+              }))
+            }
+            className={`mt-1 ${inputClass}`}
+          >
+            <option value="">All positions</option>
+            {Object.entries(ROLE_LABELS).map(([role, label]) => (
+              <option key={role} value={role}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="text-sm font-semibold text-gray-700">
+          Minimum technical score
+          <input
+            type="number"
+            min="0"
+            max="100"
+            step="any"
+            value={filters.minTechnicalScore}
+            onChange={(e) =>
+              setFilters((current) => ({
+                ...current,
+                minTechnicalScore: e.target.value,
+              }))
+            }
+            placeholder="Any score"
+            className={`mt-1 ${inputClass}`}
+          />
+        </label>
+        <div className="flex flex-wrap items-center gap-3 pb-1">
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={filters.starredOnly}
+              onChange={(e) =>
+                setFilters((current) => ({
+                  ...current,
+                  starredOnly: e.target.checked,
+                }))
+              }
+              className="h-4 w-4 accent-red-600"
+            />
+            Starred only
+          </label>
+          <button
+            type="button"
+            onClick={() => {
+              setFilters({ ...EMPTY_FILTERS });
+              setColumnFilters({});
+            }}
+            className="text-sm text-build-red-700 underline"
+          >
+            Clear filters
+          </button>
+        </div>
+      </div>
+      {error && (
+        <div
+          role="alert"
+          className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800"
+        >
+          {error}
+        </div>
+      )}
+      {loading ? (
+        <p role="status" className="py-10 text-center text-gray-600">
+          Loading candidates…
+        </p>
+      ) : (
+        <>
+          <p className="text-sm text-gray-500">
+            {
+              visible.filter((candidate) =>
+                matchesCandidate(
+                  candidate,
+                  columnFilters[candidate.stage] || EMPTY_FILTERS,
+                ),
+              ).length
+            }{" "}
+            of {candidates.length} candidates shown. Drag cards or use their
+            stage menu. Updates from other admins refresh every 20 seconds.
+          </p>
+          <div className="overflow-x-auto pb-4" aria-label="Candidate pipeline">
+            <div className="grid min-w-[1740px] grid-cols-6 gap-4">
+              {PIPELINE_STAGES.map((stage) => {
+                const stageCandidates = visible.filter(
+                  (candidate) =>
+                    candidate.stage === stage &&
+                    matchesCandidate(
+                      candidate,
+                      columnFilters[stage] || EMPTY_FILTERS,
+                    ),
+                );
+                const total = candidates.filter(
+                  (candidate) => candidate.stage === stage,
+                ).length;
+                const stageFilters = columnFilters[stage] || EMPTY_FILTERS;
+                return (
+                  <section
+                    key={stage}
+                    aria-label={`${STAGE_LABELS[stage]} stage`}
+                    onDragOver={(event) => {
+                      if (!sendingRef.current) {
+                        event.preventDefault();
+                        setDraggingOver(stage);
+                      }
+                    }}
+                    onDragLeave={(event) => {
+                      if (
+                        !event.currentTarget.contains(
+                          event.relatedTarget as Node | null,
+                        )
+                      )
+                        setDraggingOver(null);
+                    }}
+                    onDrop={(event) => dropCandidate(event, stage)}
+                    className={`min-h-[360px] rounded-xl border p-3 ${draggingOver === stage ? "border-build-red-500 bg-build-red-50" : "border-gray-200 bg-gray-50"}`}
+                  >
+                    <div className="mb-3 flex items-center justify-between gap-2">
+                      <h3 className="font-bold text-gray-900">
+                        {STAGE_LABELS[stage]}
+                      </h3>
+                      <span className="rounded-full bg-white px-2 py-1 text-xs text-gray-600">
+                        {stageCandidates.length} / {total}
+                      </span>
+                    </div>
+                    <details className="mb-4 rounded-lg border bg-white p-2">
+                      <summary className="cursor-pointer text-sm font-semibold text-gray-600">
+                        Filters
+                        {stageFilters.answerValue ||
+                        stageFilters.starredOnly ||
+                        stageFilters.minTechnicalScore
+                          ? " •"
+                          : ""}
+                      </summary>
+                      <div className="mt-3 space-y-3">
+                        <label className="block text-xs font-semibold">
+                          Application answer
+                          <select
+                            value={stageFilters.answerField}
+                            onChange={(event) =>
+                              setColumnFilter(stage, {
+                                answerField: event.target.value,
+                                answerValue: "",
+                              })
+                            }
+                            className={`mt-1 ${inputClass}`}
+                          >
+                            <option value="">Choose a field</option>
+                            {answerFields.map((field) => (
+                              <option key={field} value={field}>
+                                {answerLabel(field)}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                        <label className="block text-xs font-semibold">
+                          Answer contains / equals
+                          <input
+                            type="text"
+                            disabled={!stageFilters.answerField}
+                            value={stageFilters.answerValue}
+                            placeholder="Text, number, or yes / no"
+                            onChange={(event) =>
+                              setColumnFilter(stage, {
+                                answerValue: event.target.value,
+                              })
+                            }
+                            className={`mt-1 ${inputClass}`}
+                          />
+                        </label>
+                        <label className="block text-xs font-semibold">
+                          Minimum technical score
+                          <input
+                            type="number"
+                            min="0"
+                            max="100"
+                            step="any"
+                            value={stageFilters.minTechnicalScore}
+                            onChange={(event) =>
+                              setColumnFilter(stage, {
+                                minTechnicalScore: event.target.value,
+                              })
+                            }
+                            className={`mt-1 ${inputClass}`}
+                          />
+                        </label>
+                        <label className="flex items-center gap-2 text-xs">
+                          <input
+                            type="checkbox"
+                            checked={stageFilters.starredOnly}
+                            onChange={(event) =>
+                              setColumnFilter(stage, {
+                                starredOnly: event.target.checked,
+                              })
+                            }
+                          />
+                          Starred only
+                        </label>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setColumnFilter(stage, { ...EMPTY_FILTERS })
+                          }
+                          className="text-xs text-build-red-700 underline"
+                        >
+                          Clear column filters
+                        </button>
+                      </div>
+                    </details>
+                    <div className="space-y-3">
+                      {stageCandidates.map((candidate) => {
+                        const key = candidateKey(candidate);
+                        const busy = pending.includes(key) || sending !== null;
+                        return (
+                          <article
+                            key={key}
+                            draggable={!busy}
+                            onDragStart={(event) => {
+                              event.dataTransfer.setData("text/plain", key);
+                              event.dataTransfer.effectAllowed = "move";
+                            }}
+                            onDragEnd={() => setDraggingOver(null)}
+                            className={`rounded-lg border border-gray-200 bg-white p-3 shadow-sm ${busy ? "opacity-60" : "cursor-grab"}`}
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <button
+                                type="button"
+                                onClick={() => setSelectedKey(key)}
+                                className="text-left font-semibold text-gray-900 hover:text-build-red-700 hover:underline"
+                              >
+                                {candidate.fullName}
+                              </button>
+                              <button
+                                type="button"
+                                disabled={busy}
+                                aria-label={`${candidate.starred ? "Unstar" : "Star"} ${candidate.fullName}`}
+                                aria-pressed={candidate.starred}
+                                onClick={() =>
+                                  void update(candidate, {
+                                    starred: !candidate.starred,
+                                  })
+                                }
+                                className={`text-xl leading-none ${candidate.starred ? "text-amber-500" : "text-gray-400"}`}
+                              >
+                                {candidate.starred ? "★" : "☆"}
+                              </button>
+                            </div>
+                            <p className="mt-2 text-xs font-medium text-build-red-700">
+                              {ROLE_LABELS[candidate.role]}
+                            </p>
+                            <p className="mt-1 break-words text-xs text-gray-500">
+                              {candidate.email}
+                            </p>
+                            <p className="mt-2 text-xs text-gray-600">
+                              {String(candidate.answers.majors || "")} ·{" "}
+                              {String(candidate.answers.graduatingYear || "")}
+                            </p>
+                            {candidate.technicalScore !== null && (
+                              <p className="mt-2 text-xs text-gray-600">
+                                Technical: {candidate.technicalScore}/100
+                              </p>
+                            )}
+                            {candidate.reviewerScore !== null && (
+                              <p className="mt-1 text-xs text-gray-600">
+                                Review: {candidate.reviewerScore}/100
+                              </p>
+                            )}
+                            <label className="mt-3 block text-xs text-gray-600">
+                              Move to
+                              <select
+                                disabled={busy}
+                                aria-label={`Stage for ${candidate.fullName}`}
+                                value={candidate.stage}
+                                onChange={(event) =>
+                                  void update(candidate, {
+                                    stage: event.target.value as PipelineStage,
+                                  })
+                                }
+                                className={`mt-1 ${inputClass}`}
+                              >
+                                {PIPELINE_STAGES.map((value) => (
+                                  <option key={value} value={value}>
+                                    {STAGE_LABELS[value]}
+                                  </option>
+                                ))}
+                              </select>
+                            </label>
+                          </article>
+                        );
+                      })}
+                      {stageCandidates.length === 0 && (
+                        <p className="rounded-lg border border-dashed border-gray-300 px-3 py-8 text-center text-xs text-gray-500">
+                          {total
+                            ? "No candidates match these filters."
+                            : "No candidates in this stage."}
+                        </p>
+                      )}
+                    </div>
+                  </section>
+                );
+              })}
+            </div>
+          </div>
+        </>
+      )}
+      {selected && (
+        <CandidateProfile
+          key={candidateKey(selected)}
+          candidate={selected}
+          pending={pending.includes(candidateKey(selected)) || sending !== null}
+          onClose={() => setSelectedKey(null)}
+          onUpdate={update}
+        />
+      )}
+    </div>
+  );
+}

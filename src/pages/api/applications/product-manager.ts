@@ -1,5 +1,6 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { prisma } from '../../../../database/db/prisma';
+import { sendApplicationConfirmation } from '../../../../database/db/models/ats-email';
 
 export default async function handler(
   req: NextApiRequest,
@@ -54,6 +55,8 @@ export default async function handler(
           excitingTechnology: data.excitingTechnology,
         },
       });
+
+      await sendApplicationConfirmation({ ...application, role: 'product_manager' });
 
       return res.status(201).json({ success: true, id: application.id });
     } catch (error: any) {

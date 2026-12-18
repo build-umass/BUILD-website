@@ -3,10 +3,10 @@
     "version": "0.1.0",
     "private": true,
     "scripts": {
-        "dev": "next dev",
-        "build": "prisma generate && next build",
+        "dev": "next dev --webpack",
+        "build": "prisma generate && next build --webpack",
         "start": "next start",
-        "lint": "next lint",
+        "lint": "eslint src",
         "format": "prettier --write .",
         "postinstall": "prisma generate"
     },
@@ -14,33 +14,40 @@
         "schema": "database/db/schemas/schema.prisma"
     },
     "dependencies": {
-        "@prisma/client": "^6.0.0",
+        "@prisma/client": "^6.19.3",
         "@supabase/supabase-js": "^2.0.0",
         "@tanstack/react-query": "^5.0.0",
         "axios": "^1.0.0",
         "bcryptjs": "^3.0.3",
         "clsx": "^2.0.0",
         "lucide-react": "^0.469.0",
-        "next": "^15.0.0",
+        "next": "^16.5.3",
         "next-auth": "^4.24.13",
         "react": "^19.2.0",
         "react-dom": "^19.2.0",
-        "zod": "^3.0.0",
+        "zod": "^4.6.7",
         "zustand": "^4.0.0"
     },
     "devDependencies": {
-        "prisma": "^6.0.0",
         "@types/bcryptjs": "^2.4.6",
         "@types/node": "^20.0.0",
         "@types/react": "^18.0.0",
         "@types/react-dom": "^18.0.0",
         "autoprefixer": "^10.0.0",
         "dotenv": "^17.2.3",
-        "eslint": "^8.0.0",
-        "eslint-config-next": "^15.0.0",
+        "eslint": "^9.39.5",
+        "eslint-config-next": "^16.5.3",
         "postcss": "^8.0.0",
         "prettier": "^3.0.0",
+        "prisma": "^6.19.3",
+        "shadcn": "^4.23.0",
         "tailwindcss": "^3.0.0",
         "typescript": "^5.0.0"
+    },
+    "overrides": {
+        "@prisma/config": {
+            "deepmerge-ts": "8.0.2",
+            "effect": "3.22.6"
+        }
     }
 }

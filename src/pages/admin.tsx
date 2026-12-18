@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useSession, signIn, signOut } from 'next-auth/react';
 import { useRouter } from 'next/router';
+import AtsPipeline from '../components/admin/AtsPipeline';
+import AtsSettings from '../components/admin/AtsSettings';
 
 interface WaitlistMember {
   id: string;
@@ -77,7 +79,7 @@ export default function AdminDashboard() {
   const [data, setData] = useState<AdminData | null>(null);
   const [sdApplicationStatus, setSdApplicationStatus] = useState(false);
   const [pmApplicationStatus, setPmApplicationStatus] = useState(false);
-  const [activeTab, setActiveTab] = useState<'waitlist' | 'sd' | 'pm'>('waitlist');
+  const [activeTab, setActiveTab] = useState<'pipeline' | 'ats-settings' | 'waitlist' | 'sd' | 'pm'>('pipeline');
   const [deleteModal, setDeleteModal] = useState<DeleteModalState>({
     isOpen: false,
     type: null,
@@ -425,7 +427,16 @@ export default function AdminDashboard() {
 
           {/* Tabs */}
           <div className="mb-6 border-b-2 border-gray-200">
-            <div className="flex space-x-8">
+            <div className="flex gap-6 overflow-x-auto">
+              {(['pipeline', 'ats-settings'] as const).map(tab => (
+                <button
+                  key={tab}
+                  onClick={() => setActiveTab(tab)}
+                  className={`shrink-0 pb-4 px-2 font-semibold transition-colors ${activeTab === tab ? 'text-build-red-600 border-b-4 border-build-red-600' : 'text-gray-500 hover:text-gray-700'}`}
+                >
+                  {tab === 'pipeline' ? 'Pipeline' : 'ATS settings'}
+                </button>
+              ))}
               <button
                 onClick={() => setActiveTab('waitlist')}
                 className={`pb-4 px-2 font-semibold transition-colors ${
@@ -461,6 +472,8 @@ export default function AdminDashboard() {
 
           {/* Content */}
           <div className="bg-white rounded-lg shadow-lg overflow-hidden">
+            {activeTab === 'pipeline' && <AtsPipeline />}
+            {activeTab === 'ats-settings' && <AtsSettings />}
             {/* Waitlist Tab */}
             {activeTab === 'waitlist' && (
               <div>

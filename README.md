@@ -12,10 +12,11 @@ The official website for BUILD UMass - UMass's biggest pro-bono software develop
   - Delete individual records or bulk delete all records
   - View if applicants have previously applied
 - **Contact Form**: Email contact form powered by Resend
+- **Applicant Tracking**: Six-stage recruiting pipeline, complete candidate profiles, filters, stars, notes/scores, and role-specific interview/offer emails. See [ATS setup and rollout](docs/ats.md) for the required database migration and sender configuration.
 
 ## Tech Stack
 
-- **Framework**: Next.js 15 (Pages Router), TypeScript
+- **Framework**: Next.js 16 (Pages Router), TypeScript
 - **Styling**: Tailwind CSS
 - **Database**: PostgreSQL via Prisma
 - **ORM**: Prisma
@@ -60,7 +61,7 @@ BUILD-website/
 
 ### Prerequisites
 
-- Node.js 18+
+- Node.js 24 LTS
 - npm
 
 ### 1. Install Dependencies

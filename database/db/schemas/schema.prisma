@@ -7,6 +7,15 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+enum PipelineStage {
+  APPLIED
+  RESUME_REVIEW
+  INTERVIEW
+  FINAL_REVIEW
+  OFFER
+  HIRED
+}
+
 // Admin users for authentication
 model Admin {
   id        Int      @id @default(autoincrement())
@@ -34,6 +43,13 @@ model SoftwareDeveloper {
   id        String   @id @default(cuid())
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  // Recruiting profile; defaults also include existing applications in the ATS.
+  stage          PipelineStage @default(APPLIED)
+  starred        Boolean       @default(false)
+  internalNotes  String        @default("")
+  reviewerScore  Float?
+  technicalScore Float?
 
   // Section 1: Basic Information
   fullName              String
@@ -81,6 +97,7 @@ model SoftwareDeveloper {
 
   @@index([email])
   @@index([graduatingYear])
+  @@index([stage])
   @@map("software_developers")
 }
 
@@ -89,6 +106,13 @@ model ProductManager {
   id        String   @id @default(cuid())
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  // Recruiting profile; defaults also include existing applications in the ATS.
+  stage          PipelineStage @default(APPLIED)
+  starred        Boolean       @default(false)
+  internalNotes  String        @default("")
+  reviewerScore  Float?
+  technicalScore Float?
 
   // Section 1: Basic Information
   fullName              String
@@ -111,6 +135,7 @@ model ProductManager {
 
   @@index([email])
   @@index([graduatingYear])
+  @@index([stage])
   @@map("product_managers")
 }
 
@@ -122,4 +147,39 @@ model ApplicationStatus {
   updatedAt DateTime @updatedAt
 
   @@map("application_status")
+}
+
+model AtsEmailTemplate {
+  id        String   @id @default(cuid())
+  role      String
+  kind      String
+  subject   String
+  body      String
+  updatedAt DateTime @updatedAt
+
+  @@unique([role, kind])
+  @@map("ats_email_templates")
+}
+
+// Independent delivery ledger retained when an application is deleted.
+// One claim per application and message kind prevents duplicate notification sends.
+model AtsEmailDelivery {
+  id            String    @id @default(cuid())
+  role          String
+  applicationId String
+  kind          String
+  status        String
+  sender        String
+  recipient     String
+  subject       String
+  body          String
+  providerId    String?
+  error         String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  sentAt        DateTime?
+
+  @@unique([role, applicationId, kind])
+  @@index([status])
+  @@map("ats_email_deliveries")
 }

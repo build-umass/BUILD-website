@@ -1,12 +1,17 @@
-# Graph Report - /Users/alanachilles/Documents/GitHub/BUILD-website  (2026-11-02)
+# Graph Report - .  (2026-11-07)
 
 ## Corpus Check
-- Large corpus: 106 files · ~704,050 words. Semantic extraction will be expensive (many Claude tokens). Consider running on a subfolder.
+- cluster-only mode — file stats not available
 
 ## Summary
-- 349 nodes · 360 edges · 71 communities (31 shown, 40 thin omitted)
-- Extraction: 99% EXTRACTED · 1% INFERRED · 0% AMBIGUOUS · INFERRED: 5 edges (avg confidence: 0.83)
+- 437 nodes · 531 edges · 72 communities (34 shown, 38 thin omitted)
+- Extraction: 99% EXTRACTED · 1% INFERRED · 0% AMBIGUOUS · INFERRED: 7 edges (avg confidence: 0.74)
 - Token cost: 0 input · 0 output
+
+## Graph Freshness
+- Built from commit: `22b0ecd7`
+- Run `git rev-parse HEAD` and compare to check if the graph is stale.
+- Run `graphify update .` after code changes (no API cost).
 
 ## Community Hubs (Navigation)
 - [[_COMMUNITY_Build Scripts and Tooling|Build Scripts and Tooling]]
@@ -20,8 +25,6 @@
 - [[_COMMUNITY_Runtime Package Dependencies|Runtime Package Dependencies]]
 - [[_COMMUNITY_Project Portfolio Components|Project Portfolio Components]]
 - [[_COMMUNITY_Admin Dashboard State|Admin Dashboard State]]
-- [[_COMMUNITY_Product Manager Data Model|Product Manager Data Model]]
-- [[_COMMUNITY_Software Developer Data Model|Software Developer Data Model]]
 - [[_COMMUNITY_Application Roles and FAQs|Application Roles and FAQs]]
 - [[_COMMUNITY_Contact Email Endpoint|Contact Email Endpoint]]
 - [[_COMMUNITY_Dell Brand Assets|Dell Brand Assets]]
@@ -77,74 +80,77 @@
 - [[_COMMUNITY_UMass Fitness Logo|UMass Fitness Logo]]
 - [[_COMMUNITY_Decorative Square Background|Decorative Square Background]]
 - [[_COMMUNITY_Future Admin Users|Future Admin Users]]
+- [[_COMMUNITY_ATS Email Delivery|ATS Email Delivery]]
+- [[_COMMUNITY_ATS Pipeline and Candidate Profiles|ATS Pipeline and Candidate Profiles]]
+- [[_COMMUNITY_Graphify knowledge graph|Graphify knowledge graph]]
 
 ## God Nodes (most connected - your core abstractions)
-1. `compilerOptions` - 17 edges
-2. `BUILD UMass Website` - 15 edges
+1. `BUILD UMass Website` - 26 edges
+2. `compilerOptions` - 17 edges
 3. `PageLink` - 11 edges
 4. `Admin Dashboard` - 9 edges
-5. `scripts` - 7 edges
-6. `JumbotronHeader()` - 7 edges
-7. `Software Developer Applications` - 7 edges
-8. `Product Manager Applications` - 7 edges
-9. `Waitlist` - 6 edges
-10. `Application Status` - 6 edges
+5. `deliverCandidateEmail()` - 7 edges
+6. `scripts` - 7 edges
+7. `JumbotronHeader()` - 7 edges
+8. `authOptions` - 7 edges
+9. `CandidateRole` - 7 edges
+10. `Quick Start` - 7 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `ProjectCardProps` --references--> `ProjectData`  [EXTRACTED]
-  src/components/ProjectCard.tsx → src/content/projects.ts
-- `ProjectModalProps` --references--> `ProjectData`  [EXTRACTED]
-  src/components/ProjectModal.tsx → src/content/projects.ts
-- `NavbarLgProps` --references--> `PageLink`  [EXTRACTED]
-  src/components/nav/NavbarLg.tsx → src/content/nav.ts
-- `NavbarLinkProps` --references--> `PageLink`  [EXTRACTED]
-  src/components/nav/NavbarLink.tsx → src/content/nav.ts
-- `NavbarMenuProps` --references--> `PageLink`  [EXTRACTED]
-  src/components/nav/NavbarMenu.tsx → src/content/nav.ts
+- `EmailCandidate` --references--> `CandidateRole`  [EXTRACTED]
+  database/db/models/ats-email.ts → src/types/ats.ts
+- `handler()` --calls--> `sendApplicationConfirmation()`  [EXTRACTED]
+  src/pages/api/applications/product-manager.ts → database/db/models/ats-email.ts
+- `handler()` --calls--> `sendApplicationConfirmation()`  [EXTRACTED]
+  src/pages/api/applications/software-developer.ts → database/db/models/ats-email.ts
+- `handler()` --calls--> `isEmailConfigured()`  [EXTRACTED]
+  src/pages/api/admin/ats/notifications.ts → database/db/models/ats-email.ts
+- `handler()` --calls--> `isEmailConfigured()`  [EXTRACTED]
+  src/pages/api/admin/ats/templates.ts → database/db/models/ats-email.ts
 
 ## Import Cycles
-- None detected.
+- 1-file cycle: `src/pages/_app.tsx -> src/pages/_app.tsx`
 
 ## Hyperedges (group relationships)
 - **Application Management** — readme_application_system, readme_admin_dashboard, readme_application_status, readme_waitlist [EXTRACTED 1.00]
 
-## Communities (71 total, 40 thin omitted)
+## Communities (72 total, 38 thin omitted)
 
 ### Community 0 - "Build Scripts and Tooling"
-Cohesion: 0.07
-Nodes (26): devDependencies, autoprefixer, dotenv, eslint, eslint-config-next, postcss, prettier, prisma (+18 more)
+Cohesion: 0.13
+Nodes (15): devDependencies, autoprefixer, dotenv, eslint, eslint-config-next, postcss, prettier, prisma (+7 more)
 
 ### Community 1 - "Responsive Navigation"
 Cohesion: 0.14
 Nodes (17): Navbar(), NavbarLg(), NavbarLgProps, NavbarLink(), NavbarLinkProps, NavbarMenu(), NavbarMenuProps, NavbarMenuItemProps (+9 more)
 
 ### Community 2 - "Authentication and Application APIs"
-Cohesion: 0.10
-Nodes (3): CreateWaitlistInput, globalForPrisma, authOptions
+Cohesion: 0.07
+Nodes (5): CreateProductManagerInput, CreateSoftwareDeveloperInput, CreateWaitlistInput, globalForPrisma, authOptions
 
 ### Community 3 - "Shared Layout and Public Pages"
 Cohesion: 0.12
 Nodes (7): CompanyLogo, CompanyLogos(), Footer(), JumbotronHeader(), JumbotronHeaderProps, MainLayout(), Home()
 
 ### Community 4 - "Documented Stack and Branding"
-Cohesion: 0.13
-Nodes (21): BUILD UMass Brand Guidelines, BUILD Red #dc2626, BUILD UMass, BUILD UMass Website, Contact Form, DATABASE_URL, Montserrat, NextAuth Credentials Authentication (+13 more)
+Cohesion: 0.06
+Nodes (41): 1. Install Dependencies, 2. Configure Environment Variables, 3. Generate Prisma Client, 4. Push Database Schema, 5. Start Development Server, ADMIN_PASSWORD, API Routes, BUILD UMass Brand Guidelines (+33 more)
 
 ### Community 5 - "TypeScript Compiler Settings"
 Cohesion: 0.10
 Nodes (20): compilerOptions, allowJs, baseUrl, esModuleInterop, incremental, isolatedModules, jsx, lib (+12 more)
 
 ### Community 6 - "Documented Application Management"
-Cohesion: 0.18
-Nodes (18): Admin Dashboard, GET /api/admin/data, DELETE /api/admin/delete, ADMIN_PASSWORD, GET/POST /api/admin/status, Application Status, GET /api/applications/status, application_status Table (+10 more)
+Cohesion: 0.19
+Nodes (17): Admin Dashboard, GET /api/admin/data, DELETE /api/admin/delete, GET/POST /api/admin/status, Application Status, GET /api/applications/status, application_status Table, Application System (+9 more)
 
 ### Community 7 - "Application Landing Components"
 Cohesion: 0.15
 Nodes (7): ApplicationCardProps, ClosedApplicationsCard(), ClosedApplicationsCardProps, LookForCard(), LookForCardProps, WaitlistModalProps, FAQ
 
 ### Community 8 - "Runtime Package Dependencies"
-Cohesion: 0.14
-Nodes (14): dependencies, axios, bcryptjs, clsx, lucide-react, next, next-auth, @prisma/client (+6 more)
+Cohesion: 0.07
+Nodes (26): dependencies, axios, bcryptjs, clsx, lucide-react, next, next-auth, @prisma/client (+18 more)
 
 ### Community 9 - "Project Portfolio Components"
 Cohesion: 0.27
@@ -222,30 +228,37 @@ Nodes (3): About and executive board sections, Campus photo banner, UMass Photo 
 Cohesion: 0.67
 Nodes (3): Upward Bound program website, Student program benefits, Year-round development and expectations
 
+### Community 71 - "ATS Email Delivery"
+Cohesion: 0.11
+Nodes (25): deliverCandidateEmail(), DeliveryKind, DeliveryResult, EmailCandidate, emailTemplateSchema, emailTemplatesSchema, getDefaultEmailTemplates(), getEmailTemplates() (+17 more)
+
+### Community 72 - "ATS Pipeline and Candidate Profiles"
+Cohesion: 0.14
+Nodes (26): candidateUpdateSchema, listCandidates(), score, toCandidate(), updateCandidate(), answerLabel(), CandidateFilters, candidateKey() (+18 more)
+
+### Community 73 - "Graphify knowledge graph"
+Cohesion: 0.33
+Nodes (5): Freshness and limitations, Graphify knowledge graph, Query commands, Reference files, Repository agent guidance
+
 ## Knowledge Gaps
-- **184 isolated node(s):** `CreateProductManagerInput`, `CreateSoftwareDeveloperInput`, `CreateWaitlistInput`, `globalForPrisma`, `nextConfig` (+179 more)
+- **215 isolated node(s):** `roles`, `kinds`, `placeholders`, `DeliveryKind`, `DeliveryResult` (+210 more)
   These have ≤1 connection - possible missing edges or undocumented components.
-- **40 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **38 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
+- **Why does `devDependencies` connect `Build Scripts and Tooling` to `Runtime Package Dependencies`?**
+  _High betweenness centrality (0.050) - this node is a cross-community bridge._
 - **Why does `prisma` connect `Build Scripts and Tooling` to `Authentication and Application APIs`?**
-  _High betweenness centrality (0.025) - this node is a cross-community bridge._
-- **Why does `dependencies` connect `Runtime Package Dependencies` to `Build Scripts and Tooling`?**
-  _High betweenness centrality (0.015) - this node is a cross-community bridge._
-- **What connects `CreateProductManagerInput`, `CreateSoftwareDeveloperInput`, `CreateWaitlistInput` to the rest of the system?**
-  _184 weakly-connected nodes found - possible documentation gaps or missing edges._
+  _High betweenness centrality (0.046) - this node is a cross-community bridge._
+- **What connects `roles`, `kinds`, `placeholders` to the rest of the system?**
+  _215 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `Build Scripts and Tooling` be split into smaller, more focused modules?**
-  _Cohesion score 0.07407407407407407 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.13333333333333333 - nodes in this community are weakly interconnected._
 - **Should `Responsive Navigation` be split into smaller, more focused modules?**
   _Cohesion score 0.14245014245014245 - nodes in this community are weakly interconnected._
 - **Should `Authentication and Application APIs` be split into smaller, more focused modules?**
-  _Cohesion score 0.10144927536231885 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.0677361853832442 - nodes in this community are weakly interconnected._
 - **Should `Shared Layout and Public Pages` be split into smaller, more focused modules?**
   _Cohesion score 0.11956521739130435 - nodes in this community are weakly interconnected._
-## Extraction Limitations
-
-- Graph health: 131 raw edges have unresolved endpoints (including external imports and internal symbol references). One same-endpoint edge collapsed in the undirected graph. See `GRAPH_HEALTH.txt`.
-- Exact semantic token usage is unavailable in this host. Numeric zero token values above and in cost.json are schema placeholders, not a claim of zero model usage or cost. AST extraction uses no LLM.
-- Image assets were visually inspected; brand logos alone do not establish an employment or partnership relationship.
