@@ -3,6 +3,8 @@ import type { Candidate, CandidateRole } from "../../types/ats";
 export interface CandidateFilters {
   search: string;
   role: CandidateRole | "";
+  graduatingYear: string;
+  hoursPerWeek: string;
   starredOnly: boolean;
   minTechnicalScore: string;
   answerField: string;
@@ -12,10 +14,22 @@ export interface CandidateFilters {
 export const EMPTY_FILTERS: CandidateFilters = {
   search: "",
   role: "",
+  graduatingYear: "",
+  hoursPerWeek: "",
   starredOnly: false,
   minTechnicalScore: "",
   answerField: "",
   answerValue: "",
+};
+
+// Both application forms store a numeric code for the selected range.
+export const HOURS_PER_WEEK_LABELS: Readonly<Record<number, string>> = {
+  1: "1–2 hours",
+  2: "3–4 hours",
+  3: "5–6 hours",
+  4: "7–8 hours",
+  5: "9–10 hours",
+  6: "10+ hours",
 };
 
 export function candidateKey(
@@ -58,6 +72,16 @@ export function matchesCandidate(
   filters: CandidateFilters,
 ): boolean {
   if (filters.role && candidate.role !== filters.role) return false;
+  if (
+    filters.graduatingYear &&
+    candidate.answers.graduatingYear !== Number(filters.graduatingYear)
+  )
+    return false;
+  if (
+    filters.hoursPerWeek &&
+    candidate.answers.hoursPerWeek !== Number(filters.hoursPerWeek)
+  )
+    return false;
   if (filters.starredOnly && !candidate.starred) return false;
   if (
     filters.minTechnicalScore !== "" &&

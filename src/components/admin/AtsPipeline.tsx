@@ -21,6 +21,7 @@ import {
   candidateKey,
   CandidateFilters,
   EMPTY_FILTERS,
+  HOURS_PER_WEEK_LABELS,
   matchesCandidate,
 } from "./ats-filters";
 
@@ -40,9 +41,6 @@ export default function AtsPipeline() {
   const [candidates, setCandidates] = useState<Candidate[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [filters, setFilters] = useState<CandidateFilters>({
-    ...EMPTY_FILTERS,
-  });
   const [columnFilters, setColumnFilters] = useState<
     Partial<Record<PipelineStage, CandidateFilters>>
   >({});
@@ -200,10 +198,26 @@ export default function AtsPipeline() {
       ).sort((a, b) => answerLabel(a).localeCompare(answerLabel(b))),
     [candidates],
   );
+  const gradYears = useMemo(
+    () =>
+      Array.from(
+        new Set(
+          candidates
+            .map(({ answers }) => answers.graduatingYear)
+            .filter((year): year is number => typeof year === "number"),
+        ),
+      ).sort((a, b) => a - b),
+    [candidates],
+  );
   const visible = useMemo(
     () =>
-      candidates.filter((candidate) => matchesCandidate(candidate, filters)),
-    [candidates, filters],
+      candidates.filter((candidate) =>
+        matchesCandidate(
+          candidate,
+          columnFilters[candidate.stage] ?? EMPTY_FILTERS,
+        ),
+      ),
+    [candidates, columnFilters],
   );
   const selected = candidates.find(
     (candidate) => candidateKey(candidate) === selectedKey,
@@ -299,84 +313,6 @@ export default function AtsPipeline() {
           })}
         </div>
       </section>
-      <div className="grid items-end gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <label className="text-sm font-semibold text-gray-700">
-          Search all answers
-          <input
-            type="search"
-            value={filters.search}
-            onChange={(e) =>
-              setFilters((current) => ({ ...current, search: e.target.value }))
-            }
-            placeholder="Name, email, major, essay…"
-            className={`mt-1 ${inputClass}`}
-          />
-        </label>
-        <label className="text-sm font-semibold text-gray-700">
-          Position
-          <select
-            value={filters.role}
-            onChange={(e) =>
-              setFilters((current) => ({
-                ...current,
-                role: e.target.value as CandidateRole | "",
-              }))
-            }
-            className={`mt-1 ${inputClass}`}
-          >
-            <option value="">All positions</option>
-            {Object.entries(ROLE_LABELS).map(([role, label]) => (
-              <option key={role} value={role}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="text-sm font-semibold text-gray-700">
-          Minimum technical score
-          <input
-            type="number"
-            min="0"
-            max="100"
-            step="any"
-            value={filters.minTechnicalScore}
-            onChange={(e) =>
-              setFilters((current) => ({
-                ...current,
-                minTechnicalScore: e.target.value,
-              }))
-            }
-            placeholder="Any score"
-            className={`mt-1 ${inputClass}`}
-          />
-        </label>
-        <div className="flex flex-wrap items-center gap-3 pb-1">
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={filters.starredOnly}
-              onChange={(e) =>
-                setFilters((current) => ({
-                  ...current,
-                  starredOnly: e.target.checked,
-                }))
-              }
-              className="h-4 w-4 accent-red-600"
-            />
-            Starred only
-          </label>
-          <button
-            type="button"
-            onClick={() => {
-              setFilters({ ...EMPTY_FILTERS });
-              setColumnFilters({});
-            }}
-            className="text-sm text-build-red-700 underline"
-          >
-            Clear filters
-          </button>
-        </div>
-      </div>
       {error && (
         <div
           role="alert"
@@ -392,32 +328,33 @@ export default function AtsPipeline() {
       ) : (
         <>
           <p className="text-sm text-gray-500">
-            {
-              visible.filter((candidate) =>
-                matchesCandidate(
-                  candidate,
-                  columnFilters[candidate.stage] || EMPTY_FILTERS,
-                ),
-              ).length
-            }{" "}
-            of {candidates.length} candidates shown. Drag cards or use their
-            stage menu. Updates from other admins refresh every 20 seconds.
+            {visible.length} of {candidates.length} candidates shown. Drag cards
+            or use their stage menu. Updates from other admins refresh every 20
+            seconds.
           </p>
           <div className="overflow-x-auto pb-4" aria-label="Candidate pipeline">
             <div className="grid min-w-[1740px] grid-cols-6 gap-4">
               {PIPELINE_STAGES.map((stage) => {
+                const showTechnicalScore =
+                  stage === "FINAL_REVIEW" ||
+                  stage === "OFFER" ||
+                  stage === "HIRED";
                 const stageCandidates = visible.filter(
-                  (candidate) =>
-                    candidate.stage === stage &&
-                    matchesCandidate(
-                      candidate,
-                      columnFilters[stage] || EMPTY_FILTERS,
-                    ),
+                  (candidate) => candidate.stage === stage,
                 );
                 const total = candidates.filter(
                   (candidate) => candidate.stage === stage,
                 ).length;
-                const stageFilters = columnFilters[stage] || EMPTY_FILTERS;
+                const stageFilters = columnFilters[stage] ?? EMPTY_FILTERS;
+                const hasFilters = Boolean(
+                  stageFilters.search.trim() ||
+                  stageFilters.role ||
+                  stageFilters.graduatingYear ||
+                  stageFilters.hoursPerWeek ||
+                  stageFilters.starredOnly ||
+                  stageFilters.minTechnicalScore ||
+                  (stageFilters.answerField && stageFilters.answerValue.trim()),
+                );
                 return (
                   <section
                     key={stage}
@@ -450,13 +387,96 @@ export default function AtsPipeline() {
                     <details className="mb-4 rounded-lg border bg-white p-2">
                       <summary className="cursor-pointer text-sm font-semibold text-gray-600">
                         Filters
-                        {stageFilters.answerValue ||
-                        stageFilters.starredOnly ||
-                        stageFilters.minTechnicalScore
-                          ? " •"
-                          : ""}
+                        <span className="sr-only">
+                          {" "}
+                          for {STAGE_LABELS[stage]}
+                        </span>
+                        {hasFilters && " (active)"}
                       </summary>
                       <div className="mt-3 space-y-3">
+                        <label className="block text-xs font-semibold">
+                          Search all answers
+                          <input
+                            type="search"
+                            value={stageFilters.search}
+                            onChange={(event) =>
+                              setColumnFilter(stage, {
+                                search: event.target.value,
+                              })
+                            }
+                            placeholder="Name, email, major, essay…"
+                            className={`mt-1 ${inputClass}`}
+                          />
+                        </label>
+                        <label className="block text-xs font-semibold">
+                          Position
+                          <select
+                            value={stageFilters.role}
+                            onChange={(event) =>
+                              setColumnFilter(stage, {
+                                role: event.target.value as CandidateRole | "",
+                              })
+                            }
+                            className={`mt-1 ${inputClass}`}
+                          >
+                            <option value="">All positions</option>
+                            {Object.entries(ROLE_LABELS).map(
+                              ([role, label]) => (
+                                <option key={role} value={role}>
+                                  {label}
+                                </option>
+                              ),
+                            )}
+                          </select>
+                        </label>
+                        <label className="block text-xs font-semibold">
+                          Grad Year
+                          <select
+                            value={stageFilters.graduatingYear}
+                            onChange={(event) =>
+                              setColumnFilter(stage, {
+                                graduatingYear: event.target.value,
+                              })
+                            }
+                            className={`mt-1 ${inputClass}`}
+                          >
+                            <option value="">Any year</option>
+                            {stageFilters.graduatingYear &&
+                              !gradYears.includes(
+                                Number(stageFilters.graduatingYear),
+                              ) && (
+                                <option value={stageFilters.graduatingYear}>
+                                  {stageFilters.graduatingYear}
+                                </option>
+                              )}
+                            {gradYears.map((year) => (
+                              <option key={year} value={year}>
+                                {year}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                        <label className="block text-xs font-semibold">
+                          Hours Per Week
+                          <select
+                            value={stageFilters.hoursPerWeek}
+                            onChange={(event) =>
+                              setColumnFilter(stage, {
+                                hoursPerWeek: event.target.value,
+                              })
+                            }
+                            className={`mt-1 ${inputClass}`}
+                          >
+                            <option value="">Any range</option>
+                            {Object.entries(HOURS_PER_WEEK_LABELS).map(
+                              ([value, label]) => (
+                                <option key={value} value={value}>
+                                  {label}
+                                </option>
+                              ),
+                            )}
+                          </select>
+                        </label>
                         <label className="block text-xs font-semibold">
                           Application answer
                           <select
@@ -492,22 +512,24 @@ export default function AtsPipeline() {
                             className={`mt-1 ${inputClass}`}
                           />
                         </label>
-                        <label className="block text-xs font-semibold">
-                          Minimum technical score
-                          <input
-                            type="number"
-                            min="0"
-                            max="100"
-                            step="any"
-                            value={stageFilters.minTechnicalScore}
-                            onChange={(event) =>
-                              setColumnFilter(stage, {
-                                minTechnicalScore: event.target.value,
-                              })
-                            }
-                            className={`mt-1 ${inputClass}`}
-                          />
-                        </label>
+                        {showTechnicalScore && (
+                          <label className="block text-xs font-semibold">
+                            Minimum technical score
+                            <input
+                              type="number"
+                              min="0"
+                              max="100"
+                              step="any"
+                              value={stageFilters.minTechnicalScore}
+                              onChange={(event) =>
+                                setColumnFilter(stage, {
+                                  minTechnicalScore: event.target.value,
+                                })
+                              }
+                              className={`mt-1 ${inputClass}`}
+                            />
+                          </label>
+                        )}
                         <label className="flex items-center gap-2 text-xs">
                           <input
                             type="checkbox"
@@ -579,11 +601,12 @@ export default function AtsPipeline() {
                               {String(candidate.answers.majors || "")} ·{" "}
                               {String(candidate.answers.graduatingYear || "")}
                             </p>
-                            {candidate.technicalScore !== null && (
-                              <p className="mt-2 text-xs text-gray-600">
-                                Technical: {candidate.technicalScore}/100
-                              </p>
-                            )}
+                            {showTechnicalScore &&
+                              candidate.technicalScore !== null && (
+                                <p className="mt-2 text-xs text-gray-600">
+                                  Technical: {candidate.technicalScore}/100
+                                </p>
+                              )}
                             {candidate.reviewerScore !== null && (
                               <p className="mt-1 text-xs text-gray-600">
                                 Review: {candidate.reviewerScore}/100

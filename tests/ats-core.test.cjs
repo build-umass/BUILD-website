@@ -33,7 +33,7 @@ function load(relative, stubs = {}, cache = new Map()) {
 
 const original = {
   id: 'candidate-1', fullName: 'Jane Smith', email: 'jane@example.test',
-  resumeLink: 'https://example.test/resume', graduatingYear: 2028,
+  resumeLink: 'https://example.test/resume', graduatingYear: 2028, hoursPerWeek: 3,
   majors: 'Computer Science', minors: null, currentCourses: 'Algorithms',
   availability: 'Monday, Friday', previouslyApplied: false,
   skillPython: true, skillJava: false, confidenceGit: 0,
@@ -82,6 +82,14 @@ test('answer, role, star and score filters compose without losing false or zero 
   assert.equal(match({ minTechnicalScore: '0' }, { ...candidate, technicalScore: 0 }), true);
   assert.equal(match({ starredOnly: true, minTechnicalScore: '80', search: 'community' }, { ...candidate, starred: true, technicalScore: 85 }), true);
   assert.notEqual(filters.candidateKey(candidate), filters.candidateKey({ ...candidate, role: 'product_manager' }));
+});
+
+test('grad year and the selected application hours range must both match', () => {
+  const selected = { ...filters.EMPTY_FILTERS, graduatingYear: '2028', hoursPerWeek: '3' };
+  assert.equal(filters.HOURS_PER_WEEK_LABELS[3], '5–6 hours');
+  assert.equal(filters.matchesCandidate(candidate, selected), true);
+  assert.equal(filters.matchesCandidate(candidate, { ...selected, graduatingYear: '2029' }), false);
+  assert.equal(filters.matchesCandidate(candidate, { ...selected, hoursPerWeek: '5' }), false);
 });
 
 test('resume links allow only HTTP(S)', () => {

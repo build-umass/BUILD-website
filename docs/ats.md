@@ -17,6 +17,31 @@ The migration adds fields to both application tables, a pipeline-stage enum, sco
 
 The repository's older `20251115203127_add_application_status` migration contains SQLite SQL despite the current PostgreSQL datasource. It has been preserved. Do not run the complete historical migration chain against PostgreSQL without reconciling/baselining that history. If the target uses Prisma migration tracking, reconcile its baseline and record the applied ATS migration as part of deployment; do not run the SQL a second time. The existing `prisma db push` development workflow can create a fresh disposable database, but does not install the migration's database-level score checks.
 
+## Seed a local database
+
+Use Node.js 24 LTS in both terminals. In the BUILD-website repository, run `npm ci` to install the locked Prisma 6 CLI, then start the local database:
+
+```sh
+./node_modules/.bin/prisma dev
+```
+
+You can also use a dedicated PostgreSQL database running on your machine. In a second terminal, change to the same repository directory and copy the local connection URL into `ATS_TEST_DATABASE_URL`:
+
+```sh
+export ATS_TEST_DATABASE_URL='paste the local database URL here'
+DATABASE_URL="$ATS_TEST_DATABASE_URL" ./node_modules/.bin/prisma db push &&
+  npm run seed:ats &&
+  DATABASE_URL="$ATS_TEST_DATABASE_URL" RESEND_API_KEY='' ATS_FROM_EMAIL='' npm run dev
+```
+
+Check that the pasted URL points to your local test instance before running `db push`. The seed command requires the explicit test URL, accepts only loopback PostgreSQL URLs, and refuses to run with `NODE_ENV=production`.
+
+The explicit local Prisma binary keeps these commands on the repository's installed version. If the binary is missing or npm reports `Missing script: "dev"`, check your working directory and run `npm ci` from BUILD-website.
+
+For a direct PostgreSQL URL, keep the scheme `postgresql://` or `postgres://`. If Prisma Dev's local PostgreSQL endpoint reports `prepared statement already exists`, set `pgbouncer=true` and `connection_limit=1` on the local URL and restart Next.js. Preserve any existing query parameters. An exported `DATABASE_URL` takes precedence over both `.env.local` and `.env`.
+
+The seed adds one synthetic Software Developer and one synthetic Product Manager to each pipeline stage. Use the `[Test]` cards to try moves, star and answer filters, review notes, and optional scores. Rerunning the seed fills in missing fixtures and keeps edits on existing fixtures. All fixture addresses use `example.test`, and the seed writes directly to the database without triggering confirmation emails.
+
 ## Email configuration
 
 Set both server environment variables:
@@ -49,7 +74,7 @@ Stages are Applied → Resume Review → Interview → Final Review → Offer �
 
 The candidate profile includes all stored application answers, resume and email, stage, a shared star, shared internal notes, and optional reviewer/technical scores. Scores use a **0–100** scale; blank means not assessed. These are shared leadership fields, not separate per-reviewer evaluations.
 
-Search covers every application answer. Global position, starred, and minimum-technical-score filters combine with each column's answer, star, and score filters. Text answers match case-insensitive substrings, numeric answers match exactly, and Boolean answers accept yes/no or true/false. Unscored applicants do not satisfy a minimum score, including zero.
+Each pipeline column has its own filters for search, position, grad year, hours per week, application answers, and stars. Final Review, Offer, and Hired also show technical scores on cards and offer a minimum score filter. Unscored applicants do not satisfy that filter, including when the minimum is zero. Grad Year matches an exact year, and Hours Per Week matches one of the ranges from the application form. Clear column filters resets only that stage. Text answers match case-insensitive substrings, numeric answers match exactly, and Boolean answers accept yes/no or true/false.
 
 The existing waitlist, application tables, availability toggles, exports, and deletion controls remain available. This change implements the PRD's FR-01–FR-18. Interview scheduling, calendar integration, volunteer accounts, and separate interviewer permissions are outside those functional requirements and are not added here.
 
