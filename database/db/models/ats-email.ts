@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "../prisma";
@@ -165,6 +166,7 @@ export async function deliverCandidateEmail(
   template: Pick<EmailTemplate, "subject" | "body">,
 ): Promise<DeliveryResult> {
   if (!isEmailConfigured()) return "failed";
+  const sender = process.env.ATS_FROM_EMAIL!.trim();
   if (!(await isCandidateInStage(candidate, kind))) return "skipped";
 
   const identity = { role: candidate.role, applicationId: candidate.id, kind };
@@ -177,16 +179,17 @@ export async function deliverCandidateEmail(
     // Atomic compare-and-set prevents two admins from retrying a failure together.
     const claim = await prisma.atsEmailDelivery.updateMany({
       where: { id: delivery.id, status: "failed" },
-      data: { status: "sending", error: null },
+      data: { status: "sending", sender, error: null },
     });
     if (claim.count !== 1) return "skipped";
+    delivery = { ...delivery, sender };
   } else {
     try {
       delivery = await prisma.atsEmailDelivery.create({
         data: {
           ...identity,
           status: "sending",
-          sender: process.env.ATS_FROM_EMAIL!.trim(),
+          sender,
           recipient: candidate.email,
           subject: renderEmailTemplate(template.subject, candidate).replace(
             /[\r\n]/g,
@@ -209,13 +212,15 @@ export async function deliverCandidateEmail(
   // are never automatically reclaimed, even after Resend's 24-hour key expiry.
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 5000);
+  // Resend rejects a changed request body under the same idempotency key.
+  const senderHash = createHash("sha256").update(delivery.sender).digest("hex");
   try {
     const response = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: {
         Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
         "Content-Type": "application/json",
-        "Idempotency-Key": `ats/${delivery.id}`,
+        "Idempotency-Key": `ats/${delivery.id}/${senderHash}`,
       },
       body: JSON.stringify({
         from: delivery.sender,

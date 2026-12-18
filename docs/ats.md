@@ -57,14 +57,14 @@ For a local Resend delivery test, use `ATS_FROM_EMAIL="BUILD UMass <onboarding@r
 
 New applications attempt a confirmation only after their database write succeeds. A failed confirmation is logged without turning a successful submission into an error. Confirmations do not have an automatic background retry worker.
 
-There are four plain-text templates: interview and offer for each of Software Developer and Product Manager. Supported placeholders are `{{fullName}}`, `{{firstName}}`, `{{position}}`, and `{{email}}`. Add scheduling instructions or offer next steps before sending. Template edits apply to newly claimed notifications; retries retain the original payload.
+There are four plain-text templates: interview and offer for each of Software Developer and Product Manager. Supported placeholders are `{{fullName}}`, `{{firstName}}`, `{{position}}`, and `{{email}}`. Add scheduling instructions or offer next steps before sending. Template edits apply to newly claimed notifications. Retries keep the original recipient, subject, and message but use the current sender and API key.
 
 Pipeline controls send up to ten eligible notifications per click, with a Continue button when more candidates remain. They target **all candidates in Interview or Offer**, across both roles, regardless of board filters. The backend rechecks the candidate's stage before claiming delivery and selects the template for their role. Requests are paced for Resend and have a 60-second route budget; configure hosting to honor that duration.
 
 The `ats_email_deliveries` table is an independent, durable ledger keyed by role, application ID, and message kind. It retains the sender, recipient, rendered subject/body, status, provider ID, and timestamps even when an application is deleted:
 
 - `sent`: Resend accepted the message; never resent automatically.
-- `failed`: a definitive provider rejection; the send button can retry using the original payload and idempotency key. New applicants are attempted first, then the oldest failures.
+- `failed`: a definitive provider rejection; the send button can retry with the current sender and API key. Changing the sender changes the idempotency key. New applicants are attempted first, then the oldest failures.
 - `uncertain`: a timeout, ambiguous provider response, or failed persistence after possible acceptance. Not retried automatically.
 - `sending`: a request owns the delivery claim. Interrupted requests remain reserved and are not reclaimed automatically.
 

@@ -121,6 +121,7 @@ function emailHarness({
     "database/db/models/ats-email.ts",
     {
       "@prisma/client": { Prisma },
+      "node:crypto": require("node:crypto"),
       zod,
       "../prisma": { prisma },
       "../../../src/types/ats": {
@@ -213,7 +214,7 @@ test("definitively rejected email retries its frozen payload and idempotency key
     await h.api.deliverCandidateEmail(candidate, "interview", template),
     "failed",
   );
-  h.env.ATS_FROM_EMAIL = "Changed <changed@example.com>";
+  h.env.RESEND_API_KEY = "updated-key";
   assert.equal(
     await h.api.deliverCandidateEmail(candidate, "interview", {
       subject: "Changed",
@@ -222,7 +223,29 @@ test("definitively rejected email retries its frozen payload and idempotency key
     "sent",
   );
   assert.equal(h.calls[0].body, h.calls[1].body);
+  assert.equal(h.calls[1].headers.Authorization, "Bearer updated-key");
   assert.equal(
+    h.calls[0].headers["Idempotency-Key"],
+    h.calls[1].headers["Idempotency-Key"],
+  );
+});
+
+test("a rejected send can retry with the current sender and a new idempotency key", async () => {
+  const h = emailHarness({ responses: [403, 200] });
+  assert.equal(
+    await h.api.deliverCandidateEmail(candidate, "interview", template),
+    "failed",
+  );
+  h.env.ATS_FROM_EMAIL = "BUILD <recruiting@buildumass.com>";
+  const results = await Promise.all([
+    h.api.deliverCandidateEmail(candidate, "interview", template),
+    h.api.deliverCandidateEmail(candidate, "interview", template),
+  ]);
+  assert.deepEqual(results.sort(), ["sent", "skipped"]);
+  assert.equal(h.calls.length, 2);
+  assert.equal(JSON.parse(h.calls[1].body).from, h.env.ATS_FROM_EMAIL);
+  assert.equal([...h.records.values()][0].sender, h.env.ATS_FROM_EMAIL);
+  assert.notEqual(
     h.calls[0].headers["Idempotency-Key"],
     h.calls[1].headers["Idempotency-Key"],
   );
