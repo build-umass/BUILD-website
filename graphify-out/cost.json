@@ -7,6 +7,13 @@
       "files": 106,
       "token_usage_status": "unavailable",
       "note": "Zero numeric values are schema placeholders; semantic extraction used host agents."
+    },
+    {
+      "date": "2026-12-19T02:29:29.016154+00:00",
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "files": 120,
+      "token_usage_measured": false
     }
   ],
   "total_input_tokens": 0,
