@@ -159,6 +159,8 @@ Reserve the following route groups under `src/pages/api/`. A publishes request a
 
 ## H · Integration verification and release evidence
 
+See the [Wave 4 evidence and release runbook](interview-release.md) for the rehearsal results and activation gates.
+
 **Own** Cross-feature tests under `tests/interview-*.test.cjs`, browser journeys, load fixtures and the operations checklist. Coordinate any test dependencies with A. Cover all FRs and both non-functional requirements.
 
 | Gate | Required evidence |
