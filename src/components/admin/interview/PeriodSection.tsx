@@ -7,7 +7,7 @@ import {
 
 const emptyDraft = {
   name: "", startDate: "", endDate: "", startTime: "09:00", endTime: "17:00",
-  openDates: "", slotDurationMinutes: "30",
+  openDates: "", slotDurationMinutes: "30", softwareDeveloperSlotDurationMinutes: "30",
 };
 const inputClass = "block w-full rounded border border-gray-300 px-3 py-2 text-sm disabled:bg-gray-100";
 const fieldClass = "space-y-1 text-sm font-medium text-gray-800";
@@ -15,7 +15,11 @@ const fieldClass = "space-y-1 text-sm font-medium text-gray-800";
 function draftFor(period: InterviewPeriodView | null) {
   if (!period) return emptyDraft;
   const { name, startDate, endDate, startTime, endTime, openDates, slotDurationMinutes } = period;
-  return { name, startDate, endDate, startTime, endTime, openDates: openDates.join("\n"), slotDurationMinutes: String(slotDurationMinutes) };
+  return {
+    name, startDate, endDate, startTime, endTime, openDates: openDates.join("\n"),
+    slotDurationMinutes: String(slotDurationMinutes),
+    softwareDeveloperSlotDurationMinutes: String(period.softwareDeveloperSlotDurationMinutes),
+  };
 }
 
 async function fetchPeriod(signal?: AbortSignal) {
@@ -105,6 +109,7 @@ export default function PeriodSection() {
     const config = {
       ...draft,
       slotDurationMinutes: Number(draft.slotDurationMinutes),
+      softwareDeveloperSlotDurationMinutes: Number(draft.softwareDeveloperSlotDurationMinutes),
       openDates: draft.openDates.split(/[\s,]+/).filter(Boolean),
     };
     void save(period ? { action: "update", periodId: period.id, expectedRevision: period.inputRevision, ...config }
@@ -148,15 +153,19 @@ export default function PeriodSection() {
               <input type="time" value={draft.endTime} onChange={({ target }) => edit("endTime", target.value)} required className={inputClass} />
             </label>
             <label className={fieldClass}>
-              Slot length in minutes
+              PM slot length in minutes
               <input type="number" value={draft.slotDurationMinutes} min={1} max={1439} onChange={({ target }) => edit("slotDurationMinutes", target.value)} required className={inputClass} />
+            </label>
+            <label className={fieldClass}>
+              SD slot length in minutes
+              <input type="number" value={draft.softwareDeveloperSlotDurationMinutes} min={1} max={1439} onChange={({ target }) => edit("softwareDeveloperSlotDurationMinutes", target.value)} required className={inputClass} />
             </label>
             <label className={`${fieldClass} sm:col-span-2`}>
               Open dates (one YYYY-MM-DD date per line)
               <textarea value={draft.openDates} onChange={({ target }) => edit("openDates", target.value)} rows={4} required className={inputClass} />
             </label>
           </fieldset>
-          {frozen && <p className="text-sm text-gray-600">The first invitation or availability submission locked the grid. Review a new period to use different dates or times.</p>}
+          {frozen && <p className="text-sm text-gray-600">The first invitation or availability submission locked the grid. Open a new period to change dates, times, or slot lengths.</p>}
           {period && <p className="text-sm text-gray-600">Candidate access expires {formatInterviewDateTime(period.candidateAccessEndsAt)}.</p>}
           <div className="flex flex-wrap gap-3">
             <button type="submit" disabled={saving || loading || stale} className="rounded bg-build-red-600 px-4 py-2 font-medium text-white disabled:opacity-60">

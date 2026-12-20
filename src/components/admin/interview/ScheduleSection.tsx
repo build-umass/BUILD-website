@@ -146,7 +146,8 @@ function ManualBooking({
     (entry) => entry.interviewerId === interviewerId,
   );
   const slots = data.slots.filter(
-    ({ id }) =>
+    ({ id, role }) =>
+      (!role || candidate?.role === role) &&
       candidate?.slotIds.includes(id) && interviewer?.slotIds.includes(id),
   );
   const validSelection = Boolean(

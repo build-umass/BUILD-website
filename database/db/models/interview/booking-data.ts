@@ -30,6 +30,20 @@ export type BookingWithDetails = Prisma.InterviewBookingGetPayload<{
 type LinkedApplication = BookingWithDetails["participation"];
 type ValidatedAssignment = SchedulingAssignment &
   Pick<InterviewBooking, "personId" | "role">;
+type SlotBounds = { startsAt: Date; endsAt: Date };
+
+function reserveTime(
+  calendar: Map<string, SlotBounds[]>,
+  id: string,
+  slot: SlotBounds,
+) {
+  const reserved = calendar.get(id) ?? [];
+  if (reserved.some(({ startsAt, endsAt }) => startsAt < slot.endsAt && slot.startsAt < endsAt)) {
+    bookingConflict();
+  }
+  reserved.push(slot);
+  calendar.set(id, reserved);
+}
 
 export function linkedApplication(
   participation: Pick<
@@ -156,7 +170,7 @@ export async function validateAssignments(
     }),
     tx.interviewSlot.findMany({
       where: { periodId, id: { in: slotIds }, startsAt: { gt: now } },
-      select: { id: true },
+      select: { id: true, role: true, startsAt: true, endsAt: true },
     }),
   ]);
 
@@ -164,15 +178,17 @@ export async function validateAssignments(
   const byInterviewer = new Map(
     roster.map((entry) => [entry.interviewerId, entry]),
   );
-  const future = new Set(futureSlots.map(({ id }) => id));
+  const future = new Map(futureSlots.map((slot) => [slot.id, slot]));
   const validated = assignments.map((assignment) => {
     const { participationId, interviewerId, slotId } = assignment;
     const participant = byParticipant.get(participationId);
     const interviewer = byInterviewer.get(interviewerId);
+    const slot = future.get(slotId);
     if (
       !participant ||
       !interviewer ||
-      !future.has(slotId) ||
+      !slot ||
+      (slot.role && slot.role !== participant.role) ||
       !interviewer.interviewer.permittedRoles.includes(participant.role) ||
       !participant.selections.some(
         (selection) => selection.slotId === slotId,
@@ -190,6 +206,10 @@ export async function validateAssignments(
     };
   });
 
+  const window = futureSlots.reduce<SlotBounds>((bounds, slot) => ({
+    startsAt: slot.startsAt < bounds.startsAt ? slot.startsAt : bounds.startsAt,
+    endsAt: slot.endsAt > bounds.endsAt ? slot.endsAt : bounds.endsAt,
+  }), futureSlots[0]);
   const conflicting = await tx.interviewBooking.findMany({
     where: {
       id: excludeBookingId ? { not: excludeBookingId } : undefined,
@@ -198,50 +218,38 @@ export async function validateAssignments(
       OR: [
         { participationId: { in: participationIds } },
         {
-          slotId: { in: slotIds },
-          personId: { in: validated.map(({ personId }) => personId) },
+          slot: { startsAt: { lt: window.endsAt }, endsAt: { gt: window.startsAt } },
+          OR: [
+            { personId: { in: validated.map(({ personId }) => personId) } },
+            { interviewerId: { in: interviewerIds } },
+          ],
         },
-        { slotId: { in: slotIds }, interviewerId: { in: interviewerIds } },
       ],
     },
     select: {
       participationId: true,
       personId: true,
       interviewerId: true,
-      slotId: true,
+      slot: { select: { startsAt: true, endsAt: true } },
     },
   });
 
-  const occupiedParticipations = new Set(
-    conflicting.map(({ participationId }) => participationId),
-  );
-  const personSlots = new Set(
-    conflicting.map(({ personId, slotId }) =>
-      JSON.stringify([personId, slotId]),
-    ),
-  );
-  const interviewerSlots = new Set(
-    conflicting.map(({ interviewerId, slotId }) =>
-      JSON.stringify([interviewerId, slotId]),
-    ),
-  );
+  const proposedParticipations = new Set(participationIds);
+  const personSlots = new Map<string, SlotBounds[]>();
+  const interviewerSlots = new Map<string, SlotBounds[]>();
+  for (const booking of conflicting) {
+    if (proposedParticipations.has(booking.participationId)) bookingConflict();
+    reserveTime(personSlots, booking.personId, booking.slot);
+    reserveTime(interviewerSlots, booking.interviewerId, booking.slot);
+  }
   for (const {
-    participationId,
     personId,
     interviewerId,
     slotId,
   } of validated) {
-    const personKey = JSON.stringify([personId, slotId]);
-    const interviewerKey = JSON.stringify([interviewerId, slotId]);
-    if (
-      occupiedParticipations.has(participationId) ||
-      personSlots.has(personKey) ||
-      interviewerSlots.has(interviewerKey)
-    ) {
-      bookingConflict();
-    }
-    personSlots.add(personKey);
-    interviewerSlots.add(interviewerKey);
+    const slot = future.get(slotId)!;
+    reserveTime(personSlots, personId, slot);
+    reserveTime(interviewerSlots, interviewerId, slot);
   }
   return validated;
 }

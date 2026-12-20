@@ -232,6 +232,7 @@ model InterviewPeriod {
   startTime             String
   endTime               String
   slotDurationMinutes   Int      @default(30)
+  softwareDeveloperSlotDurationMinutes Int?
   candidateAccessEndsAt DateTime @db.Timestamptz(3)
   geometryFrozenAt      DateTime? @db.Timestamptz(3)
   gridVersion           Int      @default(1)
@@ -265,6 +266,7 @@ model InterviewSlot {
   dayId    String
   startsAt DateTime     @db.Timestamptz(3)
   endsAt   DateTime     @db.Timestamptz(3)
+  role     CandidateRole?
   day      InterviewDay @relation(fields: [periodId, dayId], references: [periodId, id], onDelete: Cascade)
 
   candidateSelections   InterviewCandidateSelection[]
@@ -272,7 +274,7 @@ model InterviewSlot {
   bookings              InterviewBooking[]
 
   @@unique([periodId, id])
-  @@unique([periodId, startsAt])
+  @@unique([periodId, startsAt, endsAt])
   @@index([periodId, dayId])
   @@index([startsAt])
   @@map("interview_slots")

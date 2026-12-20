@@ -40,9 +40,19 @@ test("period geometry uses inclusive dates and full slots on explicitly open day
     ["2027-01-16T14:00:00.000Z", "2027-01-16T14:30:00.000Z"],
     ["2027-01-16T14:30:00.000Z", "2027-01-16T15:00:00.000Z"],
   ]);
+  const mixed = savePeriodSchema.parse({ ...request, slotDurationMinutes: 25, softwareDeveloperSlotDurationMinutes: 40 });
+  assert.deepEqual(buildPeriodGeometry(mixed).days[0].slots.map(({ role, startsAt, endsAt }) => [
+    role, startsAt.toISOString().slice(11, 16), endsAt.toISOString().slice(11, 16),
+  ]), [
+    ["product_manager", "14:00", "14:25"],
+    ["product_manager", "14:25", "14:50"],
+    ["product_manager", "14:50", "15:15"],
+    ["software_developer", "14:00", "14:40"],
+  ]);
   for (const change of [
     { startDate: "2027-02-30" }, { endDate: "2027-02-30" }, { endTime: "08:30" },
     { openDates: ["2027-01-19"] }, { openDates: ["2027-01-16", "2027-01-16"] }, { slotDurationMinutes: 90 },
+    { softwareDeveloperSlotDurationMinutes: 90 },
   ]) {
     assert.throws(() => buildPeriodGeometry({ ...parsed, ...change }), { status: 422 });
   }

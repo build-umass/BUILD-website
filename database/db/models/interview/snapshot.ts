@@ -13,7 +13,7 @@ export async function readSchedulingSnapshot(periodId: string, now = new Date())
     if (!period.isOpen) throw new InterviewError(409, "PERIOD_CLOSED", "The interview period is closed");
     const slots = await tx.interviewSlot.findMany({
       where: { periodId }, orderBy: [{ startsAt: "asc" }, { id: "asc" }],
-      select: { id: true, startsAt: true, endsAt: true, day: { select: { date: true } } },
+      select: { id: true, startsAt: true, endsAt: true, role: true, day: { select: { date: true } } },
     });
     const applications = await tx.interviewParticipation.findMany({
       where: {

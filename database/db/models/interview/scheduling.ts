@@ -21,7 +21,16 @@ interface ApplicationEdges {
 }
 
 type Occupancy = Map<string, Set<string>>;
-type Exclusions = Map<number, ReadonlySet<number>>;
+type SlotOverlaps = Map<string, string[]>;
+type ResourceCalendars = Map<string, Map<string, number>>;
+type ResourceConflicts = Map<number, number[]>;
+type MatchResource = keyof MatchEdge;
+type Exclusions = Map<number, Partial<Record<MatchResource, ReadonlySet<number>>>>;
+
+function isExcluded(edge: MatchEdge, exclusions: Exclusions, left: number) {
+  const excluded = exclusions.get(left);
+  return excluded?.personSlot?.has(edge.personSlot) || excluded?.right?.has(edge.right);
+}
 
 function occupy(occupancy: Occupancy, id: string, slotId: string) {
   const slots = occupancy.get(id) ?? new Set<string>();
@@ -34,7 +43,43 @@ function compareIds(a: string, b: string): number {
   return a < b ? -1 : 1;
 }
 
+function findOverlappingSlots(slots: SchedulingSnapshot["slots"]): SlotOverlaps {
+  const intervals = slots.map(({ id, startsAt, endsAt }) => ({
+    id, start: Date.parse(startsAt), end: Date.parse(endsAt),
+  })).sort((a, b) => a.start - b.start || compareIds(a.id, b.id));
+  const overlapping = new Map(intervals.map(({ id }) => [id, [id]]));
+  for (const [index, slot] of intervals.entries()) {
+    for (let next = index + 1; next < intervals.length; next++) {
+      const other = intervals[next];
+      if (other.start >= slot.end) break;
+      overlapping.get(slot.id)!.push(other.id);
+      overlapping.get(other.id)!.push(slot.id);
+    }
+  }
+  return overlapping;
+}
+
+function findResourceConflicts(calendars: ResourceCalendars, overlapping: SlotOverlaps): ResourceConflicts {
+  const conflicts: ResourceConflicts = new Map();
+  for (const calendar of calendars.values()) {
+    for (const [slotId, resource] of calendar) {
+      const neighbors = (overlapping.get(slotId) ?? []).flatMap((otherSlot) => {
+        const other = calendar.get(otherSlot);
+        return other === undefined ? [] : [other];
+      });
+      conflicts.set(resource, neighbors);
+    }
+  }
+  return conflicts;
+}
+
+function isOccupied(occupancy: Occupancy, id: string, slotId: string, overlapping: SlotOverlaps) {
+  const reserved = occupancy.get(id);
+  return reserved && overlapping.get(slotId)?.some((other) => reserved.has(other));
+}
+
 function buildGraph(snapshot: SchedulingSnapshot, now: Date) {
+  const overlapping = findOverlappingSlots(snapshot.slots);
   const fixedApplications = new Set<string>();
   const occupiedPeople: Occupancy = new Map();
   const occupiedInterviewers: Occupancy = new Map();
@@ -53,22 +98,32 @@ function buildGraph(snapshot: SchedulingSnapshot, now: Date) {
   const slotOrder = new Map(futureSlots.map(({ id }, index) => [id, index]));
   const roleSlots = new Map<CandidateRole, Map<string, number[]>>();
   const options: { interviewerId: string; slotId: string }[] = [];
+  const interviewerSlots: ResourceCalendars = new Map();
   const interviewers = [...snapshot.interviewers].sort((a, b) =>
     compareIds(a.interviewerId, b.interviewerId),
   );
 
   for (const { interviewerId, permittedRoles, slotIds } of interviewers) {
+    const availableSlots = new Map<string, number>();
+    interviewerSlots.set(interviewerId, availableSlots);
     const calendars = [...new Set(permittedRoles)].map((role) => {
       const calendar = roleSlots.get(role) ?? new Map<string, number[]>();
       roleSlots.set(role, calendar);
-      return calendar;
+      return { role, calendar };
     });
     for (const slotId of new Set(slotIds)) {
-      if (!slotOrder.has(slotId)) continue;
+      const index = slotOrder.get(slotId);
+      if (index === undefined) continue;
+      const slotRole = futureSlots[index].role;
+      if (slotRole && !permittedRoles.includes(slotRole)) continue;
       const right = options.length;
-      const occupied = occupiedInterviewers.get(interviewerId)?.has(slotId);
-      if (!occupied) options.push({ interviewerId, slotId });
-      for (const calendar of calendars) {
+      const occupied = isOccupied(occupiedInterviewers, interviewerId, slotId, overlapping);
+      if (!occupied) {
+        options.push({ interviewerId, slotId });
+        availableSlots.set(slotId, right);
+      }
+      for (const { role, calendar } of calendars) {
+        if (slotRole && slotRole !== role) continue;
         const available = calendar.get(slotId) ?? [];
         if (!occupied) available.push(right);
         calendar.set(slotId, available);
@@ -76,7 +131,7 @@ function buildGraph(snapshot: SchedulingSnapshot, now: Date) {
     }
   }
 
-  const personSlots = new Map<string, Map<string, number>>();
+  const personSlots: ResourceCalendars = new Map();
   let nextPersonSlot = 0;
   const applications = snapshot.applications
     .filter(({ participationId }) => !fixedApplications.has(participationId))
@@ -110,7 +165,7 @@ function buildGraph(snapshot: SchedulingSnapshot, now: Date) {
       const eligible = calendar.get(slotId);
       if (!eligible) continue;
       sharedSlots.push(slotId);
-      if (!eligible.length || occupiedPeople.get(personId)?.has(slotId))
+      if (!eligible.length || isOccupied(occupiedPeople, personId, slotId, overlapping))
         continue;
       const personSlot = personCalendar.get(slotId) ?? nextPersonSlot++;
       personCalendar.set(slotId, personSlot);
@@ -124,11 +179,18 @@ function buildGraph(snapshot: SchedulingSnapshot, now: Date) {
       unavailableReason: sharedSlots.length ? undefined : "NO_SHARED_TIME",
     };
   });
-  return { graph, options, occupiedPeople };
+  return {
+    graph, options, occupiedPeople, overlapping,
+    conflicts: {
+      right: findResourceConflicts(interviewerSlots, overlapping),
+      personSlot: findResourceConflicts(personSlots, overlapping),
+    },
+  };
 }
 
 function findComponents(
   graph: readonly ApplicationEdges[],
+  conflicts: Record<MatchResource, ResourceConflicts>,
 ): ApplicationEdges[][] {
   const parents = graph.map((_, index) => index);
   const sizes = graph.map(() => 1);
@@ -140,12 +202,7 @@ function findComponents(
     return index;
   }
 
-  function connect(seen: Map<number, number>, resource: number, index: number) {
-    const previous = seen.get(resource);
-    if (previous === undefined) {
-      seen.set(resource, index);
-      return;
-    }
+  function connect(index: number, previous: number) {
     let root = find(index);
     let other = find(previous);
     if (root === other) return;
@@ -156,10 +213,18 @@ function findComponents(
 
   const interviewerSlots = new Map<number, number>();
   const personSlots = new Map<number, number>();
+  function connectResource(seen: Map<number, number>, conflicts: number[], resource: number, index: number) {
+    if (seen.get(resource) === index) return;
+    for (const other of conflicts) {
+      const previous = seen.get(other);
+      if (previous !== undefined) connect(index, previous);
+    }
+    seen.set(resource, index);
+  }
   graph.forEach(({ edges }, index) => {
     for (const { right, personSlot } of edges) {
-      connect(interviewerSlots, right, index);
-      connect(personSlots, personSlot, index);
+      connectResource(interviewerSlots, conflicts.right.get(right)!, right, index);
+      connectResource(personSlots, conflicts.personSlot.get(personSlot)!, personSlot, index);
     }
   });
 
@@ -200,9 +265,8 @@ function maximumMatching(
       const left = queue[head];
       const depth = distances[left] + 1;
       if (depth > shortest) break;
-      const excludedSlots = exclusions.get(left);
       for (const edge of graph[left].edges) {
-        if (excludedSlots?.has(edge.personSlot)) continue;
+        if (isExcluded(edge, exclusions, left)) continue;
         const nextLeft = rightMatch.get(edge.right);
         if (nextLeft === undefined) shortest = depth;
         else if (depth < shortest && distances[nextLeft] === -1) {
@@ -221,12 +285,11 @@ function maximumMatching(
       const left = leftPath[leftPath.length - 1];
       const depth = distances[left] + 1;
       const { edges } = graph[left];
-      const excludedSlots = exclusions.get(left);
       let descended = false;
 
       while (nextEdge[left] < edges.length) {
         const edge = edges[nextEdge[left]++];
-        if (excludedSlots?.has(edge.personSlot)) continue;
+        if (isExcluded(edge, exclusions, left)) continue;
         const nextLeft = rightMatch.get(edge.right);
         if (nextLeft === undefined && depth === shortest) {
           edgePath.push(edge);
@@ -291,23 +354,42 @@ function getPersonBound(component: readonly ApplicationEdges[]): number {
   return total;
 }
 
+function bookingCalendar(conflicts: Record<MatchResource, ResourceConflicts>) {
+  const occupied = { personSlot: new Map<number, number>(), right: new Map<number, number>() };
+  const resources = ["personSlot", "right"] as const;
+
+  function findConflict(edge: MatchEdge) {
+    for (const resource of resources) {
+      for (const neighbor of conflicts[resource].get(edge[resource])!) {
+        const other = occupied[resource].get(neighbor);
+        if (other !== undefined) return { other, resource };
+      }
+    }
+  }
+
+  function reserve(edge: MatchEdge, left: number) {
+    for (const resource of resources) occupied[resource].set(edge[resource], left);
+  }
+
+  return { findConflict, reserve, size: () => occupied.right.size };
+}
+
 function repairMatching(
   component: readonly ApplicationEdges[],
   matching: Matching,
   exclusions: Exclusions,
+  conflicts: Record<MatchResource, ResourceConflicts>,
 ) {
-  const usedPersonSlots = new Map<number, number>();
-  const usedInterviewerSlots = new Set<number>();
-  let conflict: { left: number; other: number; personSlot: number } | undefined;
+  const calendar = bookingCalendar(conflicts);
+  let conflict: { left: number; other: number; resource: MatchResource } | undefined;
   const feasible = matching.map((edge, left) => {
     if (!edge) return;
-    const other = usedPersonSlots.get(edge.personSlot);
-    if (other !== undefined) {
-      conflict ??= { left, other, personSlot: edge.personSlot };
+    const collision = calendar.findConflict(edge);
+    if (collision) {
+      conflict ??= { left, ...collision };
       return;
     }
-    usedPersonSlots.set(edge.personSlot, left);
-    usedInterviewerSlots.add(edge.right);
+    calendar.reserve(edge, left);
     return edge;
   });
 
@@ -317,23 +399,72 @@ function repairMatching(
     feasible.forEach((match, left) => {
       if (match) return;
       const replacement = component[left].edges.find(
-        ({ right, personSlot }) =>
-          !usedInterviewerSlots.has(right) &&
-          !usedPersonSlots.has(personSlot) &&
-          !exclusions.get(left)?.has(personSlot),
+        (edge) => !isExcluded(edge, exclusions, left) && !calendar.findConflict(edge),
       );
       if (!replacement) return;
       feasible[left] = replacement;
-      usedPersonSlots.set(replacement.personSlot, left);
-      usedInterviewerSlots.add(replacement.right);
+      calendar.reserve(replacement, left);
     });
   }
-  return { feasible, conflict, size: usedPersonSlots.size };
+  return { feasible, conflict, size: calendar.size() };
+}
+
+type BookingWindow = { interviewerId: string; start: number; end: number };
+
+function packByFinishTime(
+  component: readonly ApplicationEdges[],
+  conflicts: Record<MatchResource, ResourceConflicts>,
+  windows: BookingWindow[],
+) {
+  const applicationsByWindow = new Map<number, { edge: MatchEdge; left: number }[]>();
+  const shortestDurations = component.map(({ edges }, left) => {
+    let shortest = Infinity;
+    for (const edge of edges) {
+      const { start, end } = windows[edge.right];
+      shortest = Math.min(shortest, end - start);
+      const entries = applicationsByWindow.get(edge.right) ?? [];
+      entries.push({ edge, left });
+      applicationsByWindow.set(edge.right, entries);
+    }
+    return shortest;
+  });
+  const windowIds = [...applicationsByWindow.keys()];
+
+  // Each interviewer can use at most the union of their available intervals.
+  const coveredThrough = new Map<string, number>();
+  let staffTime = 0;
+  windowIds.sort((a, b) => windows[a].start - windows[b].start);
+  for (const id of windowIds) {
+    const { interviewerId, start, end } = windows[id];
+    const previousEnd = coveredThrough.get(interviewerId) ?? start;
+    staffTime += Math.max(0, end - Math.max(start, previousEnd));
+    coveredThrough.set(interviewerId, Math.max(previousEnd, end));
+  }
+  let upperBound = 0;
+  for (const duration of shortestDurations.sort((a, b) => a - b)) {
+    if (duration > staffTime) break;
+    staffTime -= duration;
+    upperBound++;
+  }
+
+  const calendar = bookingCalendar(conflicts);
+  const matching: Matching = Array.from({ length: component.length });
+  // Earlier finishes leave more of the day available for later interviews.
+  windowIds.sort((a, b) => windows[a].end - windows[b].end || compareIds(windows[a].interviewerId, windows[b].interviewerId));
+  for (const id of windowIds) {
+    const choice = applicationsByWindow.get(id)!.find(({ edge, left }) => !matching[left] && !calendar.findConflict(edge));
+    if (!choice) continue;
+    matching[choice.left] = choice.edge;
+    calendar.reserve(choice.edge, choice.left);
+  }
+  return { matching, size: calendar.size(), upperBound };
 }
 
 function solveComponent(
   component: readonly ApplicationEdges[],
   budget: { remaining: number },
+  conflicts: Record<MatchResource, ResourceConflicts>,
+  windows: BookingWindow[],
 ) {
   const personBound = getPersonBound(component);
   const pending: { exclusions: Exclusions; upperBound: number }[] = [
@@ -349,28 +480,42 @@ function solveComponent(
     budget.remaining--;
 
     const { matching, size } = maximumMatching(component, exclusions);
-    const bound = Math.min(size, upperBound);
+    let bound = Math.min(size, upperBound);
     if (bound <= bestSize) continue;
 
     const {
       feasible,
       conflict,
       size: feasibleSize,
-    } = repairMatching(component, matching, exclusions);
+    } = repairMatching(component, matching, exclusions, conflicts);
     if (feasibleSize > bestSize) {
       best = feasible;
       bestSize = feasibleSize;
     }
     if (!conflict || bound <= bestSize) continue;
 
-    // A legal result omits at least one of these two application/slot pairs,
-    // regardless of which compatible interviewer it uses for the other one.
+    if (!exclusions.size && component.some(({ edges }) =>
+      edges.some(({ right }) => conflicts.right.get(right)!.length > 1),
+    )) {
+      const packed = packByFinishTime(component, conflicts, windows);
+      if (packed.size > bestSize) {
+        best = packed.matching;
+        bestSize = packed.size;
+      }
+      bound = Math.min(bound, packed.upperBound);
+      if (bound <= bestSize) continue;
+    }
+
+    // A legal result omits at least one conflicting choice. When the conflict
+    // belongs to the person, changing just the interviewer cannot resolve it.
+    const { resource } = conflict;
     for (const left of [conflict.other, conflict.left]) {
       const branch = new Map(exclusions);
-      branch.set(
-        left,
-        new Set([...(branch.get(left) ?? []), conflict.personSlot]),
-      );
+      const excluded = exclusions.get(left);
+      branch.set(left, {
+        ...excluded,
+        [resource]: new Set([...(excluded?.[resource] ?? []), matching[left]![resource]]),
+      });
       pending.push({ exclusions: branch, upperBound: bound });
     }
   }
@@ -390,7 +535,11 @@ export function scheduleInterviews(
     );
   }
 
-  const { graph, options, occupiedPeople } = buildGraph(snapshot, now);
+  const { graph, options, occupiedPeople, overlapping, conflicts } = buildGraph(snapshot, now);
+  const bySlot = new Map(snapshot.slots.map(({ id, startsAt, endsAt }) => [
+    id, { start: Date.parse(startsAt), end: Date.parse(endsAt) },
+  ]));
+  const windows = options.map(({ slotId, interviewerId }) => ({ ...bySlot.get(slotId)!, interviewerId }));
   const matchedByApplication = new Map<
     string,
     { interviewerId: string; slotId: string }
@@ -398,8 +547,8 @@ export function scheduleInterviews(
   const incomplete = new Set<string>();
   const budget = { remaining: maxStates };
 
-  for (const component of findComponents(graph)) {
-    const { best, complete } = solveComponent(component, budget);
+  for (const component of findComponents(graph, conflicts)) {
+    const { best, complete } = solveComponent(component, budget, conflicts, windows);
     component.forEach(
       ({ application: { participationId, personId } }, left) => {
         if (!complete) incomplete.add(participationId);
@@ -426,11 +575,10 @@ export function scheduleInterviews(
       continue;
     }
 
-    const personOccupied = occupiedPeople.get(personId);
     let reason = unavailableReason;
     if (!reason) {
       if (incomplete.has(participationId)) reason = "SEARCH_INCOMPLETE";
-      else if (sharedSlots.every((slotId) => personOccupied?.has(slotId)))
+      else if (sharedSlots.every((slotId) => isOccupied(occupiedPeople, personId, slotId, overlapping)))
         reason = "PERSON_CONFLICT";
       else reason = edges.length ? "COMPETITION" : "OCCUPIED_SLOTS";
     }

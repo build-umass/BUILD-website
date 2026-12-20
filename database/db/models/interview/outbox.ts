@@ -6,7 +6,7 @@ import { INTERVIEW_ROLES } from "../../../../src/types/interview";
 import { InterviewError } from "../../../../src/server/interview/http";
 import { formatInterviewDateTime } from "../../../../src/lib/interview/time";
 import { prisma } from "../../prisma";
-import { isDefinitiveEmailRejection, isEmailConfigured, renderEmailTemplate } from "../ats-email";
+import { hasInterviewCodePlaceholder, isDefinitiveEmailRejection, isEmailConfigured, renderEmailTemplate } from "../ats-email";
 import { decryptInvitationCode, deliveryKey } from "./credentials";
 import { invitationCipherContext, invitationPayloadSchema } from "./invitations";
 import type { BookingNoticePayload } from "./notifications";
@@ -149,9 +149,10 @@ async function compose(
       ...fields,
       subject: renderEmailTemplate(payload.subjectTemplate, candidate).replace(/[\r\n]/g, " "),
       text: [
-        renderEmailTemplate(payload.bodyTemplate, candidate), "",
+        renderEmailTemplate(payload.bodyTemplate, candidate, code), "",
         `Interview role: ${ROLE_LABELS[payload.role]}`, `Interview portal: ${payload.portalUrl}`,
-        `Your seven-digit code: ${code}`, `Access expires: ${formatInterviewDateTime(invitation.expiresAt)}`,
+        ...(hasInterviewCodePlaceholder(payload.bodyTemplate) ? [] : [`Your seven-digit code: ${code}`]),
+        `Access expires: ${formatInterviewDateTime(invitation.expiresAt)}`,
       ].join("\n"),
     };
   }

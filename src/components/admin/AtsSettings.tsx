@@ -173,6 +173,11 @@ export default function AtsSettings({ interviewEnabled = false }: { interviewEna
                     </label>
                     <label className="block text-sm font-semibold text-gray-700">
                       Message
+                      {template.kind === "interview" && (
+                        <span className="mt-1 block text-xs font-normal text-gray-600">
+                          Place <code>{"{{code}}"}</code> where the applicant’s seven-digit portal code should appear.
+                        </span>
+                      )}
                       <textarea
                         required
                         rows={10}

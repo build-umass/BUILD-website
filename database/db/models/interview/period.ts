@@ -2,6 +2,7 @@ import type { InterviewPeriod, Prisma } from "@prisma/client";
 import { z } from "zod";
 import { candidateAccessEnd, openDaySlots, parseNewYorkDateTime } from "../../../../src/lib/interview/time";
 import { InterviewError } from "../../../../src/server/interview/http";
+import type { CandidateRole } from "../../../../src/types/ats";
 import type { InterviewPeriodView, InterviewSlotView, PeriodConfig, SavePeriodRequest } from "../../../../src/types/interview";
 import { prisma } from "../../prisma";
 import { lockPeriodCatalog, withInterviewPeriod } from "./transactions";
@@ -11,6 +12,7 @@ const revision = z.number().int().positive();
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const time = z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/);
 const duration = z.number().int().positive().max(1439);
+const softwareDeveloperSlotDurationMinutes = duration.optional();
 const fields = {
   name: z.string().trim().min(1).max(160),
   startDate: date,
@@ -22,10 +24,12 @@ const fields = {
 
 export const periodQuerySchema = z.object({ periodId: id.optional() }).strict();
 export const savePeriodSchema = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("create"), ...fields, slotDurationMinutes: duration.default(30) }).strict(),
+  z.object({
+    action: z.literal("create"), ...fields, slotDurationMinutes: duration.default(30), softwareDeveloperSlotDurationMinutes,
+  }).strict(),
   z.object({
     action: z.literal("update"), periodId: id, expectedRevision: revision,
-    ...fields, slotDurationMinutes: duration,
+    ...fields, slotDurationMinutes: duration, softwareDeveloperSlotDurationMinutes,
   }).strict(),
   z.object({ action: z.literal("close"), periodId: id, expectedRevision: revision, confirm: z.literal(true) }).strict(),
 ]);
@@ -37,14 +41,20 @@ function toView(period: PeriodWithDays): InterviewPeriodView {
   const { id, name, startDate, endDate, startTime, endTime, slotDurationMinutes, isOpen, gridVersion, inputRevision } = period;
   return {
     id, name, startDate, endDate, startTime, endTime, slotDurationMinutes, isOpen, gridVersion, inputRevision,
+    softwareDeveloperSlotDurationMinutes: period.softwareDeveloperSlotDurationMinutes ?? slotDurationMinutes,
     openDates: period.days.map(({ date }) => date),
     candidateAccessEndsAt: period.candidateAccessEndsAt.toISOString(),
     geometryFrozen: period.geometryFrozenAt !== null,
   };
 }
 
-export function slotView(slot: { id: string; startsAt: Date; endsAt: Date; day: { date: string } }): InterviewSlotView {
-  return { id: slot.id, date: slot.day.date, startsAt: slot.startsAt.toISOString(), endsAt: slot.endsAt.toISOString() };
+export function slotView(slot: {
+  id: string; startsAt: Date; endsAt: Date; role?: CandidateRole | null; day: { date: string };
+}): InterviewSlotView {
+  return {
+    id: slot.id, date: slot.day.date, startsAt: slot.startsAt.toISOString(), endsAt: slot.endsAt.toISOString(),
+    ...(slot.role && { role: slot.role }),
+  };
 }
 
 export async function readPeriod(periodId?: string): Promise<InterviewPeriodView | null> {
@@ -83,13 +93,24 @@ export function buildPeriodGeometry(config: PeriodConfig) {
   ) {
     invalidGeometry("openDates", new RangeError("Choose distinct open days within the inclusive period dates"));
   }
-  const days = openDates.map((date) => {
+  const pmMinutes = config.slotDurationMinutes;
+  const sdMinutes = config.softwareDeveloperSlotDurationMinutes ?? pmMinutes;
+  function slotsFor(date: string, minutes: number, role: CandidateRole | null, field: string) {
     try {
-      return { date, slots: openDaySlots(date, config.startTime, config.endTime, config.slotDurationMinutes) };
+      return openDaySlots(date, config.startTime, config.endTime, minutes).map((slot) => ({ ...slot, role }));
     } catch (error) {
-      invalidGeometry("openDates", error);
+      invalidGeometry(field, error);
     }
-  });
+  }
+  const days = openDates.map((date) => ({
+    date,
+    slots: pmMinutes === sdMinutes
+      ? slotsFor(date, pmMinutes, null, "slotDurationMinutes")
+      : [
+          ...slotsFor(date, pmMinutes, "product_manager", "slotDurationMinutes"),
+          ...slotsFor(date, sdMinutes, "software_developer", "softwareDeveloperSlotDurationMinutes"),
+        ],
+  }));
   return { candidateAccessEndsAt, days };
 }
 
@@ -97,6 +118,8 @@ function sameGeometry(current: PeriodWithDays, input: PeriodConfig): boolean {
   return current.startDate === input.startDate && current.endDate === input.endDate &&
     current.startTime === input.startTime && current.endTime === input.endTime &&
     current.slotDurationMinutes === input.slotDurationMinutes &&
+    (current.softwareDeveloperSlotDurationMinutes ?? current.slotDurationMinutes) ===
+      (input.softwareDeveloperSlotDurationMinutes ?? input.slotDurationMinutes) &&
     current.days.map(({ date }) => date).join(",") === [...input.openDates].sort().join(",");
 }
 
@@ -107,7 +130,7 @@ async function saveGrid(
 ) {
   const existing = await tx.interviewDay.findMany({
     where: { periodId },
-    select: { id: true, date: true, slots: { select: { id: true, startsAt: true, endsAt: true } } },
+    select: { id: true, date: true, slots: { select: { id: true, startsAt: true, endsAt: true, role: true } } },
   });
   const dates = new Set(days.map(({ date }) => date));
   const removed = existing.filter(({ date }) => !dates.has(date)).map(({ id }) => id);
@@ -125,8 +148,20 @@ async function saveGrid(
     if (obsoleteSlots.length) {
       await tx.interviewSlot.deleteMany({ where: { periodId, dayId, id: { in: obsoleteSlots } } });
     }
-    const previous = new Set(oldSlots.map(bounds));
+    const previous = new Map(oldSlots.map((slot) => [bounds(slot), slot]));
     const additions = day.slots.filter((slot) => !previous.has(bounds(slot)));
+    // An unchanged interval retains its ID when the grid switches scopes.
+    const scopeChanges = new Map<CandidateRole | null, string[]>();
+    for (const slot of day.slots) {
+      const oldSlot = previous.get(bounds(slot));
+      if (!oldSlot || oldSlot.role === slot.role) continue;
+      const ids = scopeChanges.get(slot.role) ?? [];
+      ids.push(oldSlot.id);
+      scopeChanges.set(slot.role, ids);
+    }
+    for (const [role, ids] of scopeChanges) {
+      await tx.interviewSlot.updateMany({ where: { id: { in: ids } }, data: { role } });
+    }
     if (additions.length) {
       await tx.interviewSlot.createMany({ data: additions.map((slot) => ({ ...slot, periodId, dayId })) });
     }
@@ -184,6 +219,7 @@ export async function savePeriod(input: SavePeriodRequest): Promise<InterviewPer
       where: { id: period.id },
       data: {
         name, startDate, endDate, startTime, endTime, slotDurationMinutes,
+        softwareDeveloperSlotDurationMinutes: input.softwareDeveloperSlotDurationMinutes ?? null,
         candidateAccessEndsAt: geometry.candidateAccessEndsAt,
         gridVersion: { increment: 1 }, inputRevision: { increment: 1 },
       },

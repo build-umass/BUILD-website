@@ -23,8 +23,17 @@ const secondAssignment = {
   interviewerId: "sd-interviewer",
   slotId: "nine",
 };
+const slots = [
+  { id: "nine", startsAt: new Date("2027-01-04T14:30Z"), endsAt: new Date("2027-01-04T15:00Z") },
+  { id: "ten", startsAt: new Date("2027-01-04T15:00Z"), endsAt: new Date("2027-01-04T15:30Z") },
+  { id: "eleven", startsAt: new Date("2027-01-04T16:00Z"), endsAt: new Date("2027-01-04T16:30Z") },
+  {
+    id: "sd-long", role: "software_developer",
+    startsAt: new Date("2027-01-04T14:50Z"), endsAt: new Date("2027-01-04T15:50Z"),
+  },
+];
 
-function bookingInputs(conflicting = []) {
+function bookingInputs(conflicting = [], samePerson = true) {
   return {
     interviewParticipation: {
       async findMany({ where }) {
@@ -35,13 +44,13 @@ function bookingInputs(conflicting = []) {
             id: "pm-participation",
             personId: "same-person",
             role: "product_manager",
-            selections: [{ slotId: "nine" }, { slotId: "ten" }],
+            selections: [{ slotId: "nine" }, { slotId: "ten" }, { slotId: "sd-long" }],
           },
           {
             id: "sd-participation",
-            personId: "same-person",
+            personId: samePerson ? "same-person" : "different-person",
             role: "software_developer",
-            selections: [{ slotId: "nine" }],
+            selections: [{ slotId: "nine" }, { slotId: "sd-long" }],
           },
         ];
       },
@@ -53,13 +62,13 @@ function bookingInputs(conflicting = []) {
         return [
           {
             interviewerId: "pm-interviewer",
-            interviewer: { permittedRoles: ["product_manager"] },
-            selections: [{ slotId: "nine" }, { slotId: "ten" }],
+            interviewer: { permittedRoles: ["product_manager", "software_developer"] },
+            selections: [{ slotId: "nine" }, { slotId: "ten" }, { slotId: "sd-long" }],
           },
           {
             interviewerId: "sd-interviewer",
             interviewer: { permittedRoles: ["software_developer"] },
-            selections: [{ slotId: "nine" }],
+            selections: [{ slotId: "nine" }, { slotId: "sd-long" }],
           },
         ];
       },
@@ -67,7 +76,7 @@ function bookingInputs(conflicting = []) {
     interviewSlot: {
       async findMany({ where }) {
         assert.deepEqual(where.startsAt, { gt: time });
-        return [{ id: "nine" }, { id: "ten" }, { id: "eleven" }];
+        return slots.filter(({ id }) => where.id.in.includes(id));
       },
     },
     interviewBooking: {
@@ -96,7 +105,7 @@ test("shared assignment validator rejects wrong-role, unavailable, duplicate and
   await assert.rejects(
     run(
       [assignment],
-      bookingInputs([{ ...secondAssignment, personId: "same-person" }]),
+      bookingInputs([{ ...secondAssignment, personId: "same-person", slot: slots[0] }]),
     ),
     conflict,
   );
@@ -117,6 +126,21 @@ test("shared assignment validator rejects wrong-role, unavailable, duplicate and
       role: "software_developer",
     },
   ]);
+});
+
+test("assignment validation checks slot roles and overlapping intervals for both resources", async () => {
+  const conflict = { status: 409, code: "BOOKING_CONFLICT" };
+  const sd = { ...secondAssignment, slotId: "sd-long" };
+  const run = (rows, tx = bookingInputs()) => validateAssignments(tx, "winter", rows, time);
+  await assert.rejects(run([{ ...assignment, slotId: "sd-long" }]), conflict);
+  await assert.rejects(run([assignment, sd]), conflict);
+  await assert.rejects(run([
+    assignment,
+    { ...sd, interviewerId: assignment.interviewerId },
+  ], bookingInputs([], false)), conflict);
+  await assert.rejects(run([assignment], bookingInputs([
+    { ...sd, interviewerId: assignment.interviewerId, personId: "different-person", slot: slots[3] },
+  ])), conflict);
 });
 
 test("scheduling mutation schemas require confirmation and reject client-supplied preview assignments", () => {
