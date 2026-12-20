@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { EmailTemplate, ROLE_LABELS } from "../../types/ats";
 
-export default function AtsSettings() {
+export default function AtsSettings({ interviewEnabled = false }: { interviewEnabled?: boolean }) {
   const [templates, setTemplates] = useState<EmailTemplate[]>([]);
   const [configured, setConfigured] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -88,6 +88,7 @@ export default function AtsSettings() {
         <p className="mt-2 text-sm text-gray-600">
           Customize interview and offer emails for each position. Sending is
           controlled from the Pipeline tab.
+          {interviewEnabled && " Invitation emails include the application role, portal link, code and expiration automatically."}
         </p>
       </div>
       {error && (

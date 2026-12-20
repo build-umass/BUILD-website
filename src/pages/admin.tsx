@@ -1,8 +1,21 @@
 import React, { useState, useEffect } from 'react';
 import { useSession, signIn, signOut } from 'next-auth/react';
+import type { GetServerSideProps } from 'next';
+import dynamic from 'next/dynamic';
 import { useRouter } from 'next/router';
 import AtsPipeline from '../components/admin/AtsPipeline';
 import AtsSettings from '../components/admin/AtsSettings';
+import { interviewsEnabled } from '../server/interview/feature';
+import { INTERVIEW_WRITE_HEADERS } from '../types/interview';
+
+const InterviewSettings = dynamic(() => import('../components/admin/InterviewSettings'));
+
+type AdminTab = 'pipeline' | 'ats-settings' | 'interview-settings' | 'waitlist' | 'sd' | 'pm';
+interface AdminProps { interviewEnabled: boolean }
+
+export const getServerSideProps: GetServerSideProps<AdminProps> = async () => ({
+  props: { interviewEnabled: interviewsEnabled() },
+});
 
 interface WaitlistMember {
   id: string;
@@ -69,8 +82,8 @@ const TrashIcon = () => (
   </svg>
 );
 
-export default function AdminDashboard() {
-  const { data: session, status } = useSession();
+export default function AdminDashboard({ interviewEnabled }: AdminProps) {
+  const { status } = useSession();
   const router = useRouter();
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -79,7 +92,7 @@ export default function AdminDashboard() {
   const [data, setData] = useState<AdminData | null>(null);
   const [sdApplicationStatus, setSdApplicationStatus] = useState(false);
   const [pmApplicationStatus, setPmApplicationStatus] = useState(false);
-  const [activeTab, setActiveTab] = useState<'pipeline' | 'ats-settings' | 'waitlist' | 'sd' | 'pm'>('pipeline');
+  const [activeTab, setActiveTab] = useState<AdminTab>('pipeline');
   const [deleteModal, setDeleteModal] = useState<DeleteModalState>({
     isOpen: false,
     type: null,
@@ -201,7 +214,7 @@ export default function AdminDashboard() {
     try {
       const res = await fetch('/api/admin/delete', {
         method: 'DELETE',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...INTERVIEW_WRITE_HEADERS },
         body: JSON.stringify({
           type: deleteModal.type,
           id: deleteModal.id,
@@ -293,6 +306,9 @@ export default function AdminDashboard() {
               )}
             </p>
             <p className="text-red-500 text-sm text-center mb-6 font-medium">
+              {deleteModal.type !== 'waitlist' && (
+                <>Deleting applications also permanently deletes their interview evaluations, scores and notes.{' '}</>
+              )}
               This action cannot be undone.
             </p>
             <div className="flex space-x-4">
@@ -428,13 +444,17 @@ export default function AdminDashboard() {
           {/* Tabs */}
           <div className="mb-6 border-b-2 border-gray-200">
             <div className="flex flex-wrap gap-x-6 gap-y-2">
-              {(['pipeline', 'ats-settings'] as const).map(tab => (
+              {([
+                { tab: 'pipeline', label: 'Pipeline' },
+                { tab: 'ats-settings', label: 'ATS settings' },
+                ...(interviewEnabled ? [{ tab: 'interview-settings', label: 'Interview Settings' } as const] : []),
+              ] as const).map(({ tab, label }) => (
                 <button
                   key={tab}
                   onClick={() => setActiveTab(tab)}
                   className={`shrink-0 pb-4 px-2 font-semibold transition-colors ${activeTab === tab ? 'text-build-red-600 border-b-4 border-build-red-600' : 'text-gray-500 hover:text-gray-700'}`}
                 >
-                  {tab === 'pipeline' ? 'Pipeline' : 'ATS settings'}
+                  {label}
                 </button>
               ))}
               <button
@@ -472,8 +492,9 @@ export default function AdminDashboard() {
 
           {/* Content */}
           <div className="bg-white rounded-lg shadow-lg overflow-hidden">
-            {activeTab === 'pipeline' && <AtsPipeline />}
-            {activeTab === 'ats-settings' && <AtsSettings />}
+            {activeTab === 'pipeline' && <AtsPipeline interviewEnabled={interviewEnabled} />}
+            {activeTab === 'ats-settings' && <AtsSettings interviewEnabled={interviewEnabled} />}
+            {interviewEnabled && activeTab === 'interview-settings' && <InterviewSettings />}
             {/* Waitlist Tab */}
             {activeTab === 'waitlist' && (
               <div>
