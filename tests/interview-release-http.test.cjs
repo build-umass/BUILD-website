@@ -1,0 +1,547 @@
+const assert = require("node:assert/strict");
+const { test } = require("node:test");
+const { PrismaClient } = require("@prisma/client");
+const { setTimeout: pause } = require("node:timers/promises");
+const { openChromium } = require("./helpers/interview-chromium.cjs");
+const { isolatedInterviewUrl, load } = require("./helpers/interview-db.cjs");
+const {
+  adminPassword,
+  client,
+  fixtureEnv,
+  origin,
+  requiredAnswers,
+  startProduction,
+} = require("./helpers/interview-production.cjs");
+
+const databaseUrl = isolatedInterviewUrl(
+  process.env.INTERVIEW_RELEASE_HTTP_TEST_URL,
+);
+const model = (name) => load(`database/db/models/interview/${name}.ts`);
+const password = "Wave 4 synthetic interviewer password";
+const pmRole = "product_manager";
+const sdRole = "software_developer";
+const applicationQuery = (role, id) =>
+  new URLSearchParams({ role, applicationId: id });
+const startRequest = {
+  method: "POST",
+  body: { expectedVersion: 1, confirm: true },
+};
+
+test(
+  "release HTTP journey preserves role isolation and existing ATS access",
+  { skip: !databaseUrl, timeout: 90_000 },
+  async (t) => {
+    const db = new PrismaClient({ datasourceUrl: databaseUrl });
+    globalThis.prisma = db;
+    t.after(async () => {
+      delete globalThis.prisma;
+      await db.$disconnect();
+    });
+    Object.assign(process.env, fixtureEnv);
+    const realFetch = globalThis.fetch;
+    t.mock.method(globalThis, "fetch", (input, init) => {
+      assert.equal(
+        new URL(input).origin,
+        origin,
+        "Use the fake provider for outgoing email",
+      );
+      return realFetch(input, init);
+    });
+    const signedOut = client();
+
+    const disabledApp = await startProduction(databaseUrl, {
+      INTERVIEW_FEATURE_ENABLED: "false",
+    });
+    try {
+      await signedOut("/interview", { status: 404, html: true });
+      await signedOut("/interview/score/fixture", { status: 404, html: true });
+      await signedOut("/api/interview/session", { status: 404 });
+      await signedOut("/api/admin/interview/period", { status: 404 });
+      await signedOut("/api/internal/interview/deliver", {
+        method: "POST",
+        status: 404,
+      });
+    } finally {
+      await disabledApp.stop();
+    }
+    const unconfiguredApp = await startProduction(databaseUrl, {
+      INTERVIEW_CREDENTIAL_KEY: "",
+      INTERVIEW_WORKER_SECRET: "",
+    });
+    try {
+      const login = await signedOut("/api/interview/session", {
+        method: "POST",
+        body: { kind: "interviewer", email: "pm@example.test", password },
+        status: 503,
+      });
+      assert.equal(login.code, "INTERVIEW_ACCESS_UNAVAILABLE");
+      await signedOut("/api/internal/interview/deliver", {
+        method: "POST",
+        status: 503,
+      });
+    } finally {
+      await unconfiguredApp.stop();
+    }
+
+    const { savePeriod } = model("period");
+    const { saveInterviewer } = model("interviewers");
+    const { drainInterviewOutbox } = model("outbox");
+    const period = await savePeriod({
+      action: "create",
+      name: "Wave 4 winter fixture",
+      startDate: "2099-01-16",
+      endDate: "2099-01-16",
+      openDates: ["2099-01-16"],
+      startTime: "09:00",
+      endTime: "12:00",
+      slotDurationMinutes: 60,
+    });
+    for (const [label, role] of [
+      ["pm", pmRole],
+      ["sd", sdRole],
+    ]) {
+      await saveInterviewer({
+        action: "create",
+        name: `${label} interviewer`,
+        email: `${label}@example.test`,
+        password,
+        permittedRoles: [role],
+        periodId: period.id,
+      });
+    }
+    await db.productManager.update({
+      where: { id: "prior-pm" },
+      data: { stage: "RESUME_REVIEW" },
+    });
+    await db.softwareDeveloper.update({
+      where: { id: "prior-sd" },
+      data: { stage: "RESUME_REVIEW" },
+    });
+    const app = await startProduction(databaseUrl);
+    t.after(app.stop);
+
+    const admin = client();
+    const { csrfToken } = await admin("/api/auth/csrf");
+    await admin("/api/auth/callback/credentials", {
+      method: "POST",
+      raw: true,
+      body: new URLSearchParams({
+        csrfToken,
+        password: adminPassword,
+        callbackUrl: `${origin}/admin`,
+        json: "true",
+      }),
+    });
+    assert.equal((await admin("/api/auth/session")).user.id, "admin");
+    const waitlist = await signedOut("/api/waitlist/join", {
+      method: "POST",
+      status: 201,
+      body: { name: "Synthetic Waitlist", email: "waitlist@example.test" },
+    });
+    assert.equal(waitlist.success, true);
+    const commonApplication = {
+      fullName: "Synthetic new application",
+      graduatingYear: 2031,
+      majors: "Synthetic",
+      resumeLink: "https://example.test/resume",
+      hoursPerWeek: 4,
+      availability: "Tuesday",
+      previouslyApplied: false,
+      whyBuild: "Synthetic",
+    };
+    const pmApplication = await signedOut("/api/applications/product-manager", {
+      method: "POST",
+      status: 201,
+      body: {
+        ...commonApplication,
+        email: "new-pm@example.test",
+        leadershipExperience: "Synthetic",
+        excitingTechnology: "Synthetic",
+      },
+    });
+    await signedOut("/api/applications/software-developer", {
+      method: "POST",
+      status: 201,
+      body: {
+        ...commonApplication,
+        email: "new-sd@example.test",
+        projectExperience: "Synthetic",
+        technologyToLearn: "Synthetic",
+        confidenceGit: 3,
+        confidenceCloud: 3,
+        confidenceDatabase: 3,
+      },
+    });
+    await admin("/api/admin/ats/candidates", {
+      method: "PATCH",
+      body: {
+        id: pmApplication.id,
+        role: pmRole,
+        stage: "OFFER",
+      },
+    });
+    const offers = await admin("/api/admin/ats/notifications", {
+      method: "POST",
+      body: { kind: "offer" },
+    });
+    assert.equal(offers.sent, 1);
+    assert.equal(
+      await db.atsEmailDelivery.count({
+        where: { kind: "confirmation", status: "sent" },
+      }),
+      2,
+    );
+    const data = await admin("/api/admin/data");
+    assert.equal(data.waitlist[0].name, "Synthetic Waitlist");
+    assert.equal(
+      data.productManagers.find(({ id }) => id === "prior-pm").availability,
+      "Monday",
+    );
+    assert.equal(
+      data.softwareDevelopers.find(({ id }) => id === "prior-sd").availability,
+      "Friday",
+    );
+
+    const chromium = process.env.INTERVIEW_CHROMIUM_BIN;
+    if (chromium) {
+      const browser = await openChromium(chromium);
+      try {
+        const [sessionName, token] = admin.sessionCookie();
+        const page = await browser.page({ origin, token, sessionName });
+        await page.navigate("/admin");
+        async function waitFor(expression) {
+          for (let attempt = 0; attempt < 80; attempt++) {
+            try {
+              const value = await page.evaluate(expression);
+              if (value) return value;
+            } catch (error) {
+              if (!/context|navigat/i.test(error.message)) throw error;
+            }
+            await pause(100);
+          }
+          throw new Error("Admin CSV export was not available in the browser");
+        }
+        for (const [label, filename, fixtureId] of [
+          ["Product Managers", "product-managers.csv", "prior-pm"],
+          ["Software Developers", "software-developers.csv", "prior-sd"],
+        ]) {
+          await waitFor(
+            `[...document.querySelectorAll("button")].find(button => button.textContent.startsWith(${JSON.stringify(label + " (")}))?.click() ?? [...document.querySelectorAll("button")].some(button => button.textContent.trim() === "Export CSV")`,
+          );
+          await page.evaluate(`(() => {
+            const create = URL.createObjectURL.bind(URL);
+            URL.createObjectURL = (blob) => {
+              void blob.text().then(contents => window.fixtureCsv = contents);
+              return create(blob);
+            };
+            const click = HTMLAnchorElement.prototype.click;
+            HTMLAnchorElement.prototype.click = function () {
+              if (this.download) window.fixtureFilename = this.download;
+              else click.call(this);
+            };
+            window.fixtureFilename = null;
+            window.fixtureCsv = null;
+            [...document.querySelectorAll("button")].find(button => button.textContent.trim() === "Export CSV").click();
+          })()`);
+          assert.equal(await waitFor("window.fixtureFilename"), filename);
+          assert.match(
+            await waitFor("window.fixtureCsv"),
+            new RegExp(fixtureId),
+          );
+        }
+      } finally {
+        await browser.close();
+      }
+    }
+    for (const [role, id] of [
+      [pmRole, "prior-pm"],
+      [sdRole, "prior-sd"],
+    ]) {
+      await admin("/api/admin/ats/candidates", {
+        method: "PATCH",
+        body: { id, role, stage: "INTERVIEW" },
+      });
+    }
+    const queued = await admin("/api/admin/ats/notifications", {
+      method: "POST",
+      body: { kind: "interview", expectedPeriodId: period.id },
+    });
+    assert.equal(queued.queued, 2);
+    assert.equal(queued.distinctPeople, 1);
+    const inbox = [];
+    const fakeDelivery = async (message) => {
+      inbox.push(message);
+      return { status: "sent", providerId: `wave4-fake-${inbox.length}` };
+    };
+    assert.equal(
+      (await drainInterviewOutbox({ deliver: fakeDelivery })).sent,
+      2,
+    );
+    assert.equal(new Set(inbox.map(({ to }) => to.toLowerCase())).size, 1);
+    const codes = inbox.map(({ text }) => text.match(/\b\d{7}\b/)[0]);
+    assert.equal(new Set(codes).size, 2);
+    assert.ok(
+      inbox.every(
+        ({ text }) =>
+          text.includes("EST (New York)") &&
+          text.includes(origin + "/interview"),
+      ),
+    );
+    const persisted = JSON.stringify(await db.interviewNotification.findMany());
+    for (const code of codes) assert.ok(!persisted.includes(code));
+    assert.equal(await db.interviewInvitationSecret.count(), 0);
+
+    const candidates = new Map();
+    for (const code of codes) {
+      const request = client();
+      const { identity } = await request("/api/interview/session", {
+        method: "POST",
+        body: { kind: "candidate", code },
+      });
+      assert.deepEqual(Object.keys(identity).sort(), [
+        "expiresAt",
+        "kind",
+        "role",
+      ]);
+      assert.equal(identity.expiresAt, "2099-01-17T05:00:00.000Z");
+      candidates.set(identity.role, request);
+    }
+    const interviewers = new Map();
+    for (const [label, role] of [
+      ["pm", pmRole],
+      ["sd", sdRole],
+    ]) {
+      const request = client();
+      const { identity } = await request("/api/interview/session", {
+        method: "POST",
+        body: { kind: "interviewer", email: `${label}@example.test`, password },
+      });
+      assert.deepEqual(identity.permittedRoles, [role]);
+      assert.deepEqual(Object.keys(identity).sort(), [
+        "expiresAt",
+        "kind",
+        "name",
+        "permittedRoles",
+      ]);
+      interviewers.set(role, request);
+    }
+
+    const adminRoutes = [
+      ["GET", "/api/admin/interview/period"],
+      ["GET", "/api/admin/interview/tracking"],
+      ["GET", "/api/admin/interview/bookings?periods=1"],
+      ["POST", "/api/admin/interview/previews"],
+      ["GET", "/api/admin/interview/interviewers"],
+      ["GET", "/api/admin/interview/rubrics"],
+      [
+        "GET",
+        `/api/admin/interview/eligibility?${applicationQuery(pmRole, "prior-pm")}`,
+      ],
+      [
+        "GET",
+        `/api/admin/interview/evaluations?${applicationQuery(pmRole, "prior-pm")}`,
+      ],
+      ["GET", "/api/admin/ats/notifications"],
+      ["GET", "/api/admin/ats/candidates"],
+      ["DELETE", "/api/admin/delete"],
+    ];
+    for (const request of [
+      signedOut,
+      ...candidates.values(),
+      ...interviewers.values(),
+    ]) {
+      for (const [method, path] of adminRoutes)
+        await request(path, { method, status: 401 });
+    }
+    for (const request of [signedOut, admin]) {
+      for (const path of [
+        "/session",
+        "/availability",
+        "/me",
+        "/schedule",
+        "/bookings/fixture/evaluation",
+      ]) {
+        await request("/api/interview" + path, { status: 401 });
+      }
+      await request("/api/interview/bookings/fixture/start", {
+        ...startRequest,
+        status: 401,
+      });
+    }
+    await admin("/api/internal/interview/deliver", {
+      method: "POST",
+      status: 401,
+    });
+    await admin("/api/internal/interview/reconcile", { status: 401 });
+    const listed = await admin("/api/admin/interview/bookings?periods=1");
+    assert.equal(listed.periods[0].id, period.id);
+
+    for (const path of [
+      "period",
+      "bookings",
+      "previews",
+      "interviewers",
+      "rubrics",
+      "eligibility",
+    ]) {
+      await admin("/api/admin/interview/" + path, {
+        method: "POST",
+        body: {},
+        headerOrigin: "https://unrelated.example.test",
+        status: 403,
+      });
+    }
+    const create = {
+      method: "POST",
+      body: {
+        action: "create",
+        periodId: period.id,
+        continueWithMissing: false,
+      },
+    };
+    const warning = await admin("/api/admin/interview/previews", {
+      ...create,
+      status: 409,
+    });
+    assert.deepEqual(warning.missingAvailability, {
+      candidateApplications: 2,
+      interviewers: 2,
+    });
+    for (const request of [...candidates.values(), ...interviewers.values()]) {
+      const current = await request("/api/interview/availability");
+      const write = {
+        method: "PUT",
+        body: {
+          periodId: period.id,
+          gridVersion: current.gridVersion,
+          availabilityVersion: current.availabilityVersion,
+          slotIds: current.slots.map(({ id }) => id),
+        },
+      };
+      await request("/api/interview/availability", {
+        ...write,
+        status: 403,
+        headerOrigin: "https://unrelated.example.test",
+      });
+      assert.ok(
+        (await request("/api/interview/availability", write)).submittedAt,
+      );
+    }
+    const { preview } = await admin("/api/admin/interview/previews", create);
+    assert.equal(preview.scheduledCount, 2);
+    assert.equal(
+      (await candidates.get(pmRole)("/api/interview/me")).status,
+      "AWAITING_BOOKING",
+    );
+    const publish = {
+      method: "POST",
+      body: {
+        action: "publish",
+        previewId: preview.id,
+        inputRevision: preview.inputRevision,
+      },
+    };
+    const { result } = await admin("/api/admin/interview/previews", publish);
+    assert.equal(result.bookings.length, 2);
+    assert.notEqual(result.bookings[0].slot.id, result.bookings[1].slot.id);
+    assert.deepEqual(await admin("/api/admin/interview/previews", publish), {
+      result,
+    });
+
+    const { formatInterviewDateTime } = load("src/lib/interview/time.ts");
+    assert.equal(
+      (await drainInterviewOutbox({ deliver: fakeDelivery })).sent,
+      4,
+    );
+    for (const booking of result.bookings) {
+      const candidate = candidates.get(booking.role);
+      const interviewer = interviewers.get(booking.role);
+      const other = interviewers.get(booking.role === pmRole ? sdRole : pmRole);
+      const start = `/api/interview/bookings/${booking.id}/start`;
+      const evaluation = `/api/interview/bookings/${booking.id}/evaluation`;
+      const publicStatus = await candidate("/api/interview/me");
+      assert.deepEqual(Object.keys(publicStatus).sort(), [
+        "kind",
+        "role",
+        "slot",
+        "status",
+      ]);
+      assert.deepEqual(publicStatus.slot, booking.slot);
+      assert.ok(
+        inbox
+          .slice(2)
+          .some(({ text }) =>
+            text.includes(formatInterviewDateTime(booking.slot.startsAt)),
+          ),
+      );
+      assert.deepEqual(
+        (
+          await interviewer("/api/interview/schedule?weekStart=2099-01-12")
+        ).assignments.map(({ id }) => id),
+        [booking.id],
+      );
+      await candidate("/api/interview/schedule", { status: 403 });
+      await candidate(start, { ...startRequest, status: 403 });
+      await candidate(evaluation, { status: 403 });
+      await other(start, { ...startRequest, status: 404 });
+      await other(evaluation, { status: 404 });
+      await interviewer(start, {
+        ...startRequest,
+        headerOrigin: "https://unrelated.example.test",
+        status: 403,
+      });
+      const { form } = await interviewer(start, startRequest);
+      assert.equal(form.rubric.maxPoints, booking.role === pmRole ? 32 : 24);
+      assert.match(
+        await interviewer(`/interview/score/${booking.id}`, { html: true }),
+        /Loading evaluation/,
+      );
+      const notes = `Synthetic ${booking.role} notes\nsecond line`;
+      const submission = {
+        method: "POST",
+        body: { answers: requiredAnswers(form), interviewNotes: notes },
+      };
+      const scored = await interviewer(evaluation, submission);
+      assert.deepEqual(await interviewer(evaluation, submission), scored);
+      const history = await admin(
+        `/api/admin/interview/evaluations?${applicationQuery(booking.role, booking.applicationId)}`,
+      );
+      assert.deepEqual(
+        history.evaluations.map(({ interviewNotes }) => interviewNotes),
+        [notes],
+      );
+      assert.ok(
+        !JSON.stringify(await candidate("/api/interview/me")).includes(notes),
+      );
+      assert.ok(
+        !JSON.stringify(
+          await interviewer("/api/interview/schedule?weekStart=2099-01-12"),
+        ).includes(notes),
+      );
+    }
+
+    await db.interviewer.update({
+      where: { normalizedEmail: "pm@example.test" },
+      data: { disabledAt: new Date() },
+    });
+    await db.interviewPortalSession.updateMany({
+      where: { participationId: { not: null } },
+      data: { expiresAt: new Date(0) },
+    });
+    for (const request of [interviewers.get(pmRole), ...candidates.values()]) {
+      for (const path of [
+        "/session",
+        "/availability",
+        "/me",
+        "/schedule",
+        "/bookings/fixture/evaluation",
+      ]) {
+        await request("/api/interview" + path, { status: 401 });
+      }
+      await request("/api/interview/bookings/fixture/start", {
+        ...startRequest,
+        status: 401,
+      });
+    }
+  },
+);

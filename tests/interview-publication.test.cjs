@@ -1,0 +1,339 @@
+const assert = require("node:assert/strict");
+const { test } = require("node:test");
+const { load } = require("./helpers/interview-db.cjs");
+
+const { validateAssignments } = load(
+  "database/db/models/interview/booking-data.ts",
+);
+const { saveBookingSchema } = load("database/db/models/interview/bookings.ts");
+const { previewRequestSchema } = load(
+  "database/db/models/interview/previews.ts",
+);
+const calendar = load("database/db/models/interview/portal-schedule.ts");
+const prismaModel = load("database/db/prisma.ts");
+const sessions = load("database/db/models/interview/sessions.ts");
+const time = new Date("2027-01-04T14:00:00Z");
+const assignment = {
+  participationId: "pm-participation",
+  interviewerId: "pm-interviewer",
+  slotId: "nine",
+};
+const secondAssignment = {
+  participationId: "sd-participation",
+  interviewerId: "sd-interviewer",
+  slotId: "nine",
+};
+
+function bookingInputs(conflicting = []) {
+  return {
+    interviewParticipation: {
+      async findMany({ where }) {
+        assert.equal(where.periodId, "winter");
+        assert.equal(where.autoSchedulingBlocked, false);
+        return [
+          {
+            id: "pm-participation",
+            personId: "same-person",
+            role: "product_manager",
+            selections: [{ slotId: "nine" }, { slotId: "ten" }],
+          },
+          {
+            id: "sd-participation",
+            personId: "same-person",
+            role: "software_developer",
+            selections: [{ slotId: "nine" }],
+          },
+        ];
+      },
+    },
+    interviewRoster: {
+      async findMany({ where }) {
+        assert.equal(where.periodId, "winter");
+        assert.equal(where.interviewer.disabledAt, null);
+        return [
+          {
+            interviewerId: "pm-interviewer",
+            interviewer: { permittedRoles: ["product_manager"] },
+            selections: [{ slotId: "nine" }, { slotId: "ten" }],
+          },
+          {
+            interviewerId: "sd-interviewer",
+            interviewer: { permittedRoles: ["software_developer"] },
+            selections: [{ slotId: "nine" }],
+          },
+        ];
+      },
+    },
+    interviewSlot: {
+      async findMany({ where }) {
+        assert.deepEqual(where.startsAt, { gt: time });
+        return [{ id: "nine" }, { id: "ten" }, { id: "eleven" }];
+      },
+    },
+    interviewBooking: {
+      async findMany() {
+        return conflicting;
+      },
+    },
+  };
+}
+
+test("shared assignment validator rejects wrong-role, unavailable, duplicate and dual-applicant collisions", async () => {
+  const run = (rows, tx = bookingInputs()) =>
+    validateAssignments(tx, "winter", rows, time);
+  const conflict = { status: 409, code: "BOOKING_CONFLICT" };
+  await assert.rejects(
+    run([{ ...assignment, interviewerId: "sd-interviewer" }]),
+    conflict,
+  );
+  await assert.rejects(run([{ ...assignment, slotId: "eleven" }]), conflict);
+  await assert.rejects(run([{ ...assignment, slotId: "yesterday" }]), conflict);
+  await assert.rejects(
+    run([assignment, { ...assignment, slotId: "ten" }]),
+    conflict,
+  );
+  await assert.rejects(run([assignment, secondAssignment]), conflict);
+  await assert.rejects(
+    run(
+      [assignment],
+      bookingInputs([{ ...secondAssignment, personId: "same-person" }]),
+    ),
+    conflict,
+  );
+  const proposal = await run([
+    { ...assignment, slotId: "ten", action: "assign" },
+    secondAssignment,
+  ]);
+  assert.deepEqual(proposal, [
+    {
+      ...assignment,
+      slotId: "ten",
+      personId: "same-person",
+      role: "product_manager",
+    },
+    {
+      ...secondAssignment,
+      personId: "same-person",
+      role: "software_developer",
+    },
+  ]);
+});
+
+test("scheduling mutation schemas require confirmation and reject client-supplied preview assignments", () => {
+  const cancel = {
+    action: "cancel",
+    bookingId: "booking",
+    expectedVersion: 1,
+    confirm: true,
+  };
+  assert.deepEqual(saveBookingSchema.parse(cancel), cancel);
+  for (const change of [
+    { confirm: false },
+    { expectedVersion: 0 },
+    { status: "COMPLETED" },
+    { actorId: "other-session" },
+  ]) {
+    assert.equal(
+      saveBookingSchema.safeParse({ ...cancel, ...change }).success,
+      false,
+    );
+  }
+  const publish = { action: "publish", previewId: "preview", inputRevision: 5 };
+  assert.deepEqual(previewRequestSchema.parse(publish), publish);
+  assert.equal(
+    previewRequestSchema.safeParse({ ...publish, assignments: [assignment] })
+      .success,
+    false,
+  );
+});
+
+test("interviewer calendar scopes to the session and applies New York week boundaries across DST", async (t) => {
+  const owner = {
+    kind: "interviewer",
+    sessionId: "session",
+    interviewerId: "interviewer",
+    permittedRoles: ["product_manager"],
+  };
+  t.mock.method(sessions, "recheckPortalSession", async () => owner);
+  const prisma = prismaModel.prisma;
+  t.after(() => {
+    prismaModel.prisma = prisma;
+  });
+  prismaModel.prisma = {
+    $transaction: async (run) =>
+      run({
+        interviewBooking: {
+          async findMany({ where }) {
+            assert.equal(where.interviewerId, owner.interviewerId);
+            assert.deepEqual(where.OR, [
+              { status: "COMPLETED" },
+              { role: { in: ["product_manager"] } },
+            ]);
+            assert.equal(
+              where.slot.startsAt.gte.toISOString(),
+              "2027-03-08T05:00:00.000Z",
+            );
+            assert.equal(
+              where.slot.startsAt.lt.toISOString(),
+              "2027-03-15T04:00:00.000Z",
+            );
+            return [
+              {
+                id: "visible",
+                role: "product_manager",
+                version: 1,
+                status: "SCHEDULED",
+                participation: {
+                  productManager: {
+                    fullName: "Example Candidate",
+                    email: "private@example.test",
+                  },
+                },
+                slot: {
+                  id: "slot",
+                  startsAt: new Date("2027-03-14T13:00:00Z"),
+                  endsAt: new Date("2027-03-14T13:30:00Z"),
+                  day: { date: "2027-03-14" },
+                },
+                evaluation: { interviewNotes: "private" },
+              },
+            ];
+          },
+        },
+      }),
+  };
+  assert.throws(
+    () => calendar.readInterviewWeek(owner, { weekStart: "2027-03-09" }),
+    { status: 422 },
+  );
+  const result = await calendar.readInterviewWeek(owner, {
+    weekStart: "2027-03-08",
+  });
+  assert.equal(result.weekEnd, "2027-03-14");
+  assert.deepEqual(Object.keys(result.assignments[0]).sort(), [
+    "candidateName",
+    "id",
+    "role",
+    "slot",
+    "status",
+    "version",
+  ]);
+  assert.equal(result.assignments[0].candidateName, "Example Candidate");
+});
+
+test("admin booking routes keep closed periods accessible and require same-origin writes", async (t) => {
+  const admin = load("src/server/admin-access.ts");
+  const bookings = load("database/db/models/interview/bookings.ts");
+  const { default: handler } = load(
+    "src/pages/api/admin/interview/bookings.ts",
+  );
+  const previous = {
+    flag: process.env.INTERVIEW_FEATURE_ENABLED,
+    origin: process.env.INTERVIEW_PORTAL_ORIGIN,
+  };
+  t.after(() => {
+    for (const [name, value] of [
+      ["INTERVIEW_FEATURE_ENABLED", previous.flag],
+      ["INTERVIEW_PORTAL_ORIGIN", previous.origin],
+    ]) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+  });
+  process.env.INTERVIEW_FEATURE_ENABLED = "true";
+  process.env.INTERVIEW_PORTAL_ORIGIN = "https://build.example.test";
+
+  t.mock.method(admin, "requireAdmin", async (_req, res) => {
+    if (!res.allowAdmin) {
+      res.status(401).json({ error: "Unauthorized" });
+      return null;
+    }
+    return { adminSessionId: "leadership-session" };
+  });
+  const periods = [
+    { id: "open", name: "Open round", isOpen: true },
+    { id: "closed", name: "Closed round", isOpen: false },
+  ];
+  t.mock.method(bookings, "listBookingPeriods", async () => ({ periods }));
+  t.mock.method(bookings, "listAdminBookings", async (periodId) => ({
+    periodId,
+    bookings: [],
+  }));
+  t.mock.method(bookings, "saveBooking", async (input, adminSessionId) => {
+    assert.equal(adminSessionId, "leadership-session");
+    assert.equal(input.action, "cancel");
+    return { booking: { id: input.bookingId, status: "CANCELLED" } };
+  });
+  const invoke = async (req, allowAdmin = true) => {
+    const res = {
+      allowAdmin,
+      statusCode: 200,
+      headers: {},
+      body: undefined,
+      setHeader(name, value) {
+        this.headers[name] = value;
+      },
+      status(code) {
+        this.statusCode = code;
+        return this;
+      },
+      json(value) {
+        this.body = value;
+        return this;
+      },
+    };
+    await handler(req, res);
+    assert.equal(res.headers["Cache-Control"], "no-store");
+    return res;
+  };
+  assert.equal(
+    (await invoke({ method: "GET", query: { periods: "1" } }, false))
+      .statusCode,
+    401,
+  );
+  assert.deepEqual(
+    (await invoke({ method: "GET", query: { periods: "1" } })).body,
+    { periods },
+  );
+  assert.equal(
+    (
+      await invoke({
+        method: "GET",
+        query: { periods: "1", periodId: "closed" },
+      })
+    ).statusCode,
+    422,
+  );
+  assert.deepEqual(
+    (await invoke({ method: "GET", query: { periodId: "closed" } })).body,
+    { periodId: "closed", bookings: [] },
+  );
+  const cancel = {
+    method: "POST",
+    body: {
+      action: "cancel",
+      bookingId: "example",
+      expectedVersion: 1,
+      confirm: true,
+    },
+  };
+  assert.equal(
+    (
+      await invoke({
+        ...cancel,
+        headers: { origin: "https://other.example.test" },
+      })
+    ).statusCode,
+    403,
+  );
+  const result = await invoke({
+    ...cancel,
+    headers: {
+      origin: "https://build.example.test",
+      "x-interview-request": "1",
+    },
+  });
+  assert.deepEqual(result.body, {
+    booking: { id: "example", status: "CANCELLED" },
+  });
+});
