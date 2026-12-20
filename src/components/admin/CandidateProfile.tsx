@@ -8,10 +8,12 @@ import {
   PipelineStage,
 } from "../../types/ats";
 import { answerLabel, displayAnswer, safeResumeUrl } from "./ats-filters";
+import CandidateInterviewDetails from "./interview/CandidateInterviewDetails";
 
 interface Props {
   candidate: Candidate;
   pending: boolean;
+  interviewEnabled?: boolean;
   onClose: () => void;
   onUpdate: (
     candidate: Candidate,
@@ -22,6 +24,7 @@ interface Props {
 export default function CandidateProfile({
   candidate,
   pending,
+  interviewEnabled = false,
   onClose,
   onUpdate,
 }: Props) {
@@ -160,6 +163,14 @@ export default function CandidateProfile({
             ))}
           </dl>
         </section>
+        {interviewEnabled && (
+          <CandidateInterviewDetails
+            key={`${candidate.role}:${candidate.id}`}
+            role={candidate.role}
+            applicationId={candidate.id}
+            disabled={pending}
+          />
+        )}
         <form onSubmit={save} className="border-t pt-6">
           <fieldset disabled={pending} className="space-y-4">
             <h3 className="text-lg font-bold">Internal review</h3>

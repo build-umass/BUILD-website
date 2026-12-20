@@ -1,3 +1,4 @@
+import { INTERVIEW_WRITE_HEADERS, type InvitationDeliveryResponse } from "../../types/interview";
 import React, {
   useCallback,
   useEffect,
@@ -32,6 +33,7 @@ type NotificationResult = {
   failed: number;
   uncertain: number;
   remaining: number;
+  queued?: number;
 };
 const PIPELINE_ROLES = ["product_manager", "software_developer"] as const;
 type StageFilters = Partial<Record<PipelineStage, CandidateFilters>>;
@@ -41,7 +43,7 @@ const inputClass =
 const buttonClass =
   "rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-semibold hover:bg-gray-50 disabled:opacity-50";
 
-export default function AtsPipeline() {
+export default function AtsPipeline({ interviewEnabled = false }: { interviewEnabled?: boolean }) {
   const [candidates, setCandidates] = useState<Candidate[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -123,7 +125,7 @@ export default function AtsPipeline() {
     try {
       const response = await fetch("/api/admin/ats/candidates", {
         method: "PATCH",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...INTERVIEW_WRITE_HEADERS },
         body: JSON.stringify({
           id: candidate.id,
           role: candidate.role,
@@ -163,21 +165,27 @@ export default function AtsPipeline() {
 
   const sendNotifications = async (kind: EmailKind) => {
     if (sendingRef.current || pendingRef.current.size) return;
+    const invites = kind === "interview" && interviewEnabled;
     const stage = kind === "interview" ? "Interview" : "Offer";
-    if (
-      !window.confirm(
-        `Send ${kind} emails to all unsent candidates in ${stage} across both positions? The selected tab and filters do not limit recipients. Saved templates for each position will be used.`,
-      )
-    )
-      return;
     sendingRef.current = true;
     setSending(kind);
     setError("");
     try {
+      let expectedPeriodId: string | undefined;
+      let prompt = `Send ${kind} emails to all unsent candidates in ${stage} across both positions? The selected tab and filters do not limit recipients. Saved templates for each position will be used.`;
+      if (invites) {
+        const overview = await fetch("/api/admin/ats/notifications");
+        const scope: InvitationDeliveryResponse & { error?: string } = await overview.json();
+        if (!overview.ok) throw new Error(scope.error || "Unable to load invitation scope");
+        if (!scope.periodId) throw new Error("Open an interview period before inviting applicants");
+        expectedPeriodId = scope.periodId;
+        prompt = `Queue invitations for ${scope.periodName}? Interview includes ${scope.eligibleByRole.product_manager} Product Manager applications and ${scope.eligibleByRole.software_developer} Software Developer applications across ${scope.distinctPeople} people. Each eligible application can receive its own code. Prior sends are skipped.`;
+      }
+      if (!mounted.current || !window.confirm(prompt)) return;
       const response = await fetch("/api/admin/ats/notifications", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ kind }),
+        headers: { "Content-Type": "application/json", ...INTERVIEW_WRITE_HEADERS },
+        body: JSON.stringify({ kind, ...(expectedPeriodId ? { expectedPeriodId } : {}) }),
       });
       const payload = await response.json();
       if (!response.ok)
@@ -347,6 +355,9 @@ export default function AtsPipeline() {
         >
           {(["interview", "offer"] as const).map((kind) => {
             const result = results[kind];
+            if (kind === "interview" && interviewEnabled && result) {
+              return <p key={kind}>{result.queued ?? 0} invitations queued, {result.remaining} remaining. Check Invitation delivery for provider status.</p>;
+            }
             return result ? (
               <p key={kind}>
                 <strong className="capitalize">{kind}:</strong> {result.sent}{" "}
@@ -728,6 +739,7 @@ export default function AtsPipeline() {
         <CandidateProfile
           key={candidateKey(selected)}
           candidate={selected}
+          interviewEnabled={interviewEnabled}
           pending={pending.includes(candidateKey(selected)) || sending !== null}
           onClose={() => setSelectedKey(null)}
           onUpdate={update}
