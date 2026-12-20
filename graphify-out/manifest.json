@@ -155,9 +155,9 @@
     "semantic_hash": "235a6e1b4c037fa01d12218b64f34018"
   },
   "src/pages/_app.tsx": {
-    "mtime": 1793645683.470734,
-    "ast_hash": "2c12f702770f495c268abcda8cebc032",
-    "semantic_hash": "2c12f702770f495c268abcda8cebc032"
+    "mtime": 1797709448.6060426,
+    "ast_hash": "a2b75f06c92e65b1a8ba583bade81492",
+    "semantic_hash": ""
   },
   "src/pages/about.tsx": {
     "mtime": 1793645683.4708579,
@@ -165,24 +165,24 @@
     "semantic_hash": "14b90dde4f34468083837f4594556d4e"
   },
   "src/pages/admin.tsx": {
-    "mtime": 1797568553.7461214,
-    "ast_hash": "b6a789848c8dace637de02fc67e72c0e",
-    "semantic_hash": "b6a789848c8dace637de02fc67e72c0e"
+    "mtime": 1797708476.9931865,
+    "ast_hash": "afbad7bc3f9560d878ff3bbdb1e212f5",
+    "semantic_hash": ""
   },
   "src/pages/api/admin/data.ts": {
-    "mtime": 1793645683.4711063,
-    "ast_hash": "4324f0ab9e6205fe5f0ac54fe8a0138d",
-    "semantic_hash": "4324f0ab9e6205fe5f0ac54fe8a0138d"
+    "mtime": 1797707665.2508757,
+    "ast_hash": "52400ae638fa1f8625986c527bcb7cf4",
+    "semantic_hash": ""
   },
   "src/pages/api/admin/delete.ts": {
-    "mtime": 1793645683.4711688,
-    "ast_hash": "00015dba6773b4521847e2ed5bacb80f",
-    "semantic_hash": "00015dba6773b4521847e2ed5bacb80f"
+    "mtime": 1797708649.165185,
+    "ast_hash": "7683a2e395bdddce1d8e172291e70a38",
+    "semantic_hash": ""
   },
   "src/pages/api/admin/status.ts": {
-    "mtime": 1793645683.4712334,
-    "ast_hash": "995c390b4dab9aa051850298ee4d4e8b",
-    "semantic_hash": "995c390b4dab9aa051850298ee4d4e8b"
+    "mtime": 1797707665.2510252,
+    "ast_hash": "1497bd9e1b02ec0c0df75b511a169ac0",
+    "semantic_hash": ""
   },
   "src/pages/api/applications/product-manager.ts": {
     "mtime": 1794079645.020938,
@@ -200,9 +200,9 @@
     "semantic_hash": "34782f77fb45f8b4f0b19dc9b2a94c1e"
   },
   "src/pages/api/auth/[...nextauth].ts": {
-    "mtime": 1793645683.4715543,
-    "ast_hash": "2f4a378c4005ed2ea48ef346e7caf0eb",
-    "semantic_hash": "2f4a378c4005ed2ea48ef346e7caf0eb"
+    "mtime": 1797708433.0187986,
+    "ast_hash": "19857926ee189eca30d0df498915227d",
+    "semantic_hash": ""
   },
   "src/pages/api/send-email.ts": {
     "mtime": 1793645683.471631,
@@ -250,9 +250,9 @@
     "semantic_hash": "07b79fe97bd9140ba580b86d291ab7db"
   },
   "src/types/next-auth.d.ts": {
-    "mtime": 1793645683.473821,
-    "ast_hash": "ef338c06ce90ebc4e519560d8ede8ae5",
-    "semantic_hash": "ef338c06ce90ebc4e519560d8ede8ae5"
+    "mtime": 1797708433.0189877,
+    "ast_hash": "70f7495d3e163ddb0b023ff82d351af9",
+    "semantic_hash": ""
   },
   "tailwind.config.ts": {
     "mtime": 1793645683.4738984,
@@ -535,9 +535,9 @@
     "semantic_hash": "159e472c9ca6388cfd744876202ded81"
   },
   "database/db/models/ats.ts": {
-    "mtime": 1794079619.2854779,
-    "ast_hash": "a402356813d9370ac25c28d3f13f23e3",
-    "semantic_hash": "a402356813d9370ac25c28d3f13f23e3"
+    "mtime": 1797707634.8573515,
+    "ast_hash": "6944e880e4704bde369f35bea56041ac",
+    "semantic_hash": ""
   },
   "database/db/schemas/migrations/20261107000000_add_ats/migration.sql": {
     "mtime": 1794079606.1144335,
@@ -545,19 +545,19 @@
     "semantic_hash": "ef7c697bb16c3239267e8476ae58fbb9"
   },
   "src/components/admin/AtsPipeline.tsx": {
-    "mtime": 1797569470.2240207,
-    "ast_hash": "e7878d25a1e888e391c9c100084f8043",
-    "semantic_hash": "e7878d25a1e888e391c9c100084f8043"
+    "mtime": 1797709289.1674504,
+    "ast_hash": "9784d35d18f549077c9faf82bb5f2aa3",
+    "semantic_hash": ""
   },
   "src/components/admin/AtsSettings.tsx": {
-    "mtime": 1794079763.300579,
-    "ast_hash": "e53ad02683c264e9f104614c1a19e3b5",
-    "semantic_hash": "e53ad02683c264e9f104614c1a19e3b5"
+    "mtime": 1797708451.6459153,
+    "ast_hash": "ab005893b427e7b744691ebbac062e69",
+    "semantic_hash": ""
   },
   "src/components/admin/CandidateProfile.tsx": {
-    "mtime": 1794079763.3194861,
-    "ast_hash": "a0680cea387c995eb1a51eed01913960",
-    "semantic_hash": "a0680cea387c995eb1a51eed01913960"
+    "mtime": 1797709448.8384342,
+    "ast_hash": "63fc794db8e217f173d48df8485f7eee",
+    "semantic_hash": ""
   },
   "src/components/admin/ats-filters.ts": {
     "mtime": 1797568392.167547,
@@ -565,19 +565,19 @@
     "semantic_hash": "4bc12228c02a260713e76cecc808e624"
   },
   "src/pages/api/admin/ats/candidates.ts": {
-    "mtime": 1794079619.2931228,
-    "ast_hash": "1004841e2cc1c2c4b4133cebdf688263",
-    "semantic_hash": "1004841e2cc1c2c4b4133cebdf688263"
+    "mtime": 1797707665.2512078,
+    "ast_hash": "4eacc716bd1bf88e764707cfb2e207da",
+    "semantic_hash": ""
   },
   "src/pages/api/admin/ats/notifications.ts": {
-    "mtime": 1794079669.5989492,
-    "ast_hash": "5698e7bffe80629573f5ff57afe3c657",
-    "semantic_hash": "5698e7bffe80629573f5ff57afe3c657"
+    "mtime": 1797708218.5698268,
+    "ast_hash": "5dec422ce491857a197a6386423b6062",
+    "semantic_hash": ""
   },
   "src/pages/api/admin/ats/templates.ts": {
-    "mtime": 1794079669.5948405,
-    "ast_hash": "94aa80525adebffa4fcc74e974bf2432",
-    "semantic_hash": "94aa80525adebffa4fcc74e974bf2432"
+    "mtime": 1797707665.2514,
+    "ast_hash": "512d1ca16309390da096fcb3f24ea14e",
+    "semantic_hash": ""
   },
   "src/types/ats.ts": {
     "mtime": 1794079619.2701056,
@@ -598,5 +598,370 @@
     "mtime": 1797612366.0626335,
     "ast_hash": "197180d27c4f538130b70b97f3217fd9",
     "semantic_hash": "197180d27c4f538130b70b97f3217fd9"
+  },
+  "database/db/models/interview/ats-lifecycle.ts": {
+    "mtime": 1797709004.66433,
+    "ast_hash": "c97eeda2ed18defaedb237fb92de9170",
+    "semantic_hash": ""
+  },
+  "database/db/models/interview/availability.ts": {
+    "mtime": 1797708553.4584858,
+    "ast_hash": "e7444015213a55b35b86bb435cbf8ca8",
+    "semantic_hash": ""
+  },
+  "database/db/models/interview/interviewers.ts": {
+    "mtime": 1797708034.8475113,
+    "ast_hash": "46d9fef80c6a280b3e08a51a6b526c85",
+    "semantic_hash": ""
+  },
+  "database/db/models/interview/invitations.ts": {
+    "mtime": 1797708485.4099953,
+    "ast_hash": "de56b2b647514c7c51737bd55965bd23",
+    "semantic_hash": ""
+  },
+  "database/db/models/interview/login-limits.ts": {
+    "mtime": 1797708218.5697224,
+    "ast_hash": "6b4eae014fce75f9883cddc2ebc5aca6",
+    "semantic_hash": ""
+  },
+  "database/db/models/interview/notifications.ts": {
+    "mtime": 1797709405.2000418,
+    "ast_hash": "272fef6fe27277c74470f3173c40fd1c",
+    "semantic_hash": ""
+  },
+  "database/db/models/interview/outbox.ts": {
+    "mtime": 1797708536.3845155,
+    "ast_hash": "4989ce49574386f5fc5d82e9652a6c76",
+    "semantic_hash": ""
+  },
+  "database/db/models/interview/period.ts": {
+    "mtime": 1797708417.1498306,
+    "ast_hash": "33ddd1b3c79a9062913c6c693d6b3aa6",
+    "semantic_hash": ""
+  },
+  "database/db/models/interview/reconciliation.ts": {
+    "mtime": 1797708650.2399604,
+    "ast_hash": "978d590f17f09ade95703f788ded4cdd",
+    "semantic_hash": ""
+  },
+  "database/db/models/interview/scheduling.ts": {
+    "mtime": 1797708194.9525366,
+    "ast_hash": "f6c9dc99f733b1099691450e53bbe354",
+    "semantic_hash": ""
+  },
+  "database/db/models/interview/sessions.ts": {
+    "mtime": 1797708034.843372,
+    "ast_hash": "6514bb526e7f8dc3d458be3f4db9cdfd",
+    "semantic_hash": ""
+  },
+  "database/db/models/interview/snapshot.ts": {
+    "mtime": 1797708061.203184,
+    "ast_hash": "ec9737af902345e272346a9ab39a3bbd",
+    "semantic_hash": ""
+  },
+  "database/db/models/interview/tracking.ts": {
+    "mtime": 1797708061.2056088,
+    "ast_hash": "5148985359281800e28e2913e20d8121",
+    "semantic_hash": ""
+  },
+  "database/db/models/interview/transactions.ts": {
+    "mtime": 1797708649.1725545,
+    "ast_hash": "7394261c92fb79b2084eb23f24ca830d",
+    "semantic_hash": ""
+  },
+  "database/db/schemas/migrations/20261219000000_add_interviews/migration.sql": {
+    "mtime": 1797708127.0525508,
+    "ast_hash": "e2298dcb83bd7cd9fcde4aedfcdcbf57",
+    "semantic_hash": ""
+  },
+  "src/components/admin/InterviewSettings.tsx": {
+    "mtime": 1797709405.1996863,
+    "ast_hash": "04dd2853caa16047afa7260b231dd149",
+    "semantic_hash": ""
+  },
+  "src/components/admin/interview/AccountsSection.tsx": {
+    "mtime": 1797708451.6279175,
+    "ast_hash": "e0eea928dea07cff954d281a0e814c4b",
+    "semantic_hash": ""
+  },
+  "src/components/admin/interview/DeliverySection.tsx": {
+    "mtime": 1797708536.3847148,
+    "ast_hash": "57f9caa66726541930c737c8e1bf4c7b",
+    "semantic_hash": ""
+  },
+  "src/components/admin/interview/PeriodSection.tsx": {
+    "mtime": 1797708183.3806503,
+    "ast_hash": "3f2dc7c4731da2393ee74e97a79dd4ca",
+    "semantic_hash": ""
+  },
+  "src/components/admin/interview/TrackingSection.tsx": {
+    "mtime": 1797708183.3830884,
+    "ast_hash": "f6bf06bae189f6394a5fd64fd5c155bb",
+    "semantic_hash": ""
+  },
+  "src/components/interview/AvailabilityPicker.tsx": {
+    "mtime": 1797708417.1500332,
+    "ast_hash": "820a1e8daa4697d2bfd5a6ac3f5465bc",
+    "semantic_hash": ""
+  },
+  "src/lib/interview/time.ts": {
+    "mtime": 1797707983.7937484,
+    "ast_hash": "522592a7445d62a1c468fd3042903f50",
+    "semantic_hash": ""
+  },
+  "src/pages/api/admin/interview/interviewers.ts": {
+    "mtime": 1797708034.8494928,
+    "ast_hash": "c75af0132cbc905a1f46acfa54430550",
+    "semantic_hash": ""
+  },
+  "src/pages/api/admin/interview/period.ts": {
+    "mtime": 1797708113.7813911,
+    "ast_hash": "2799afd4b5f1a75e8388b50042f79dfd",
+    "semantic_hash": ""
+  },
+  "src/pages/api/admin/interview/tracking.ts": {
+    "mtime": 1797708113.7837758,
+    "ast_hash": "cb7c1801cca71d2a2e61a6d30d469bad",
+    "semantic_hash": ""
+  },
+  "src/pages/api/internal/interview/deliver.ts": {
+    "mtime": 1797708650.2355828,
+    "ast_hash": "fb9f79c463ea926da6adb31808755ef4",
+    "semantic_hash": ""
+  },
+  "src/pages/api/internal/interview/reconcile.ts": {
+    "mtime": 1797708650.2423208,
+    "ast_hash": "03e370643566e742a48ad921ef0a57bd",
+    "semantic_hash": ""
+  },
+  "src/pages/api/interview/availability.ts": {
+    "mtime": 1797708113.7861366,
+    "ast_hash": "739b966587c058dd553a46c0e720daca",
+    "semantic_hash": ""
+  },
+  "src/pages/api/interview/session.ts": {
+    "mtime": 1797707978.9061956,
+    "ast_hash": "e5f614c85c34776f81e5a434ace2aedf",
+    "semantic_hash": ""
+  },
+  "src/server/admin-access.ts": {
+    "mtime": 1797708649.13029,
+    "ast_hash": "1d51485485b107fd24cec8d306c69c45",
+    "semantic_hash": ""
+  },
+  "src/server/interview/feature.ts": {
+    "mtime": 1797708649.1382058,
+    "ast_hash": "2547edd3e3f5bab4284bf6d5c143397e",
+    "semantic_hash": ""
+  },
+  "src/server/interview/http.ts": {
+    "mtime": 1797708962.2567809,
+    "ast_hash": "b52e535d7aa5b4014fc6f9d55f17e4a0",
+    "semantic_hash": ""
+  },
+  "src/server/interview/worker-access.ts": {
+    "mtime": 1797708650.218508,
+    "ast_hash": "768de0f166f7e1218666488fe95071b1",
+    "semantic_hash": ""
+  },
+  "src/types/interview.ts": {
+    "mtime": 1797709405.1995108,
+    "ast_hash": "ed89790193b86f698f2844dc9e63984d",
+    "semantic_hash": ""
+  },
+  "tests/fixtures/interview-contract.json": {
+    "mtime": 1797707743.7275882,
+    "ast_hash": "4e1b114639429b3cfdce6ce1ef39a0e1",
+    "semantic_hash": ""
+  },
+  "tests/fixtures/interview-prior-ats.sql": {
+    "mtime": 1797707834.0437493,
+    "ast_hash": "7260bbb45493e8f3553d9504ecc15f24",
+    "semantic_hash": ""
+  },
+  "docs/interview-contracts.md": {
+    "mtime": 1797709543.6511383,
+    "ast_hash": "aba9b063659ccf436a37579e2070a797",
+    "semantic_hash": ""
+  },
+  "docs/interview-delivery.md": {
+    "mtime": 1797708650.2580235,
+    "ast_hash": "f83cddc7d349b962f5c34629226dccdc",
+    "semantic_hash": ""
+  },
+  "docs/interview-implementation-plan.md": {
+    "mtime": 1797739097.4646912,
+    "ast_hash": "ca06f7091bae1c25f4192c74a44bed2b",
+    "semantic_hash": ""
+  },
+  "database/db/models/interview/booking-data.ts": {
+    "mtime": 1797709256.4298832,
+    "ast_hash": "448f55750e234ae7581708eae37c98e8",
+    "semantic_hash": ""
+  },
+  "database/db/models/interview/bookings.ts": {
+    "mtime": 1797709382.304053,
+    "ast_hash": "a933a14c0ab5728254ee31678c72f104",
+    "semantic_hash": ""
+  },
+  "database/db/models/interview/eligibility.ts": {
+    "mtime": 1797709448.6949587,
+    "ast_hash": "8d33f3bd777802880a41364b561efa5c",
+    "semantic_hash": ""
+  },
+  "database/db/models/interview/evaluations.ts": {
+    "mtime": 1797709448.737801,
+    "ast_hash": "3ddd513c104eb0d9cc8d01a8c02ac0b5",
+    "semantic_hash": ""
+  },
+  "database/db/models/interview/portal-schedule.ts": {
+    "mtime": 1797709256.511626,
+    "ast_hash": "c7d065696cedec2384d1e6e6d04ead20",
+    "semantic_hash": ""
+  },
+  "database/db/models/interview/previews.ts": {
+    "mtime": 1797709256.4969954,
+    "ast_hash": "1cd3fb2daa543d23579d445961293315",
+    "semantic_hash": ""
+  },
+  "database/db/models/interview/rubrics.ts": {
+    "mtime": 1797709448.763461,
+    "ast_hash": "50dfd32789cca5dbc6f0fc0414e6ad7c",
+    "semantic_hash": ""
+  },
+  "database/db/schemas/migrations/20261219001000_index_interview_calendars/migration.sql": {
+    "mtime": 1797709004.5392551,
+    "ast_hash": "18386ea73bdc5e8c1eaf9188ca3016a9",
+    "semantic_hash": ""
+  },
+  "src/components/admin/interview/CandidateInterviewDetails.tsx": {
+    "mtime": 1797709448.8736768,
+    "ast_hash": "2bb8bdd4d78549f4a4ee35fff560681a",
+    "semantic_hash": ""
+  },
+  "src/components/admin/interview/ScheduleSection.tsx": {
+    "mtime": 1797709396.7382503,
+    "ast_hash": "1a91bb324908594e547d6ce588849800",
+    "semantic_hash": ""
+  },
+  "src/components/admin/interview/ScoringSection.tsx": {
+    "mtime": 1797709448.8622892,
+    "ast_hash": "1d74bd04b02cf49bf1b5db9a91a5cb4b",
+    "semantic_hash": ""
+  },
+  "src/components/interview/AssignmentDialog.tsx": {
+    "mtime": 1797709215.2916012,
+    "ast_hash": "12c7b0266e5c2065af3fdf86af36f7ec",
+    "semantic_hash": ""
+  },
+  "src/components/interview/PortalCandidate.tsx": {
+    "mtime": 1797709215.3073819,
+    "ast_hash": "399a9dac3856e13e3769f933a557cdf5",
+    "semantic_hash": ""
+  },
+  "src/components/interview/PortalDashboard.tsx": {
+    "mtime": 1797709215.3182971,
+    "ast_hash": "6006e0a4f94e6386dfdd97997dd21fdc",
+    "semantic_hash": ""
+  },
+  "src/components/interview/PortalSchedule.tsx": {
+    "mtime": 1797740389.4197316,
+    "ast_hash": "b3f4150683998c918f24c8e7530d0cc1",
+    "semantic_hash": ""
+  },
+  "src/components/interview/PortalSignIn.tsx": {
+    "mtime": 1797709215.3460987,
+    "ast_hash": "1d5d50ef107b6188b1d0d1c3ee0088b1",
+    "semantic_hash": ""
+  },
+  "src/components/interview/portal-calendar.ts": {
+    "mtime": 1797740526.0400825,
+    "ast_hash": "9a1c38abdfd6967a48a222ac6fe65e2d",
+    "semantic_hash": ""
+  },
+  "src/components/interview/portal-client.ts": {
+    "mtime": 1797709215.3644652,
+    "ast_hash": "e68a0ad4ff76d799a61732d887a6fec1",
+    "semantic_hash": ""
+  },
+  "src/lib/interview/rubric.ts": {
+    "mtime": 1797709448.8773706,
+    "ast_hash": "4245aa14f78e104201cd1c88e4c5b37d",
+    "semantic_hash": ""
+  },
+  "src/pages/api/admin/interview/bookings.ts": {
+    "mtime": 1797709382.3158252,
+    "ast_hash": "e6c94238dfed26f146d3d0697aeeeef7",
+    "semantic_hash": ""
+  },
+  "src/pages/api/admin/interview/eligibility.ts": {
+    "mtime": 1797709448.792437,
+    "ast_hash": "fe6cf857ef945315df9fe45ad5cc8a91",
+    "semantic_hash": ""
+  },
+  "src/pages/api/admin/interview/evaluations.ts": {
+    "mtime": 1797709448.7886662,
+    "ast_hash": "6525e83f9c821aed7b818d12d1e1def2",
+    "semantic_hash": ""
+  },
+  "src/pages/api/admin/interview/previews.ts": {
+    "mtime": 1797709256.5254452,
+    "ast_hash": "a24879f8f66df73d24745ffedd7938ed",
+    "semantic_hash": ""
+  },
+  "src/pages/api/admin/interview/rubrics.ts": {
+    "mtime": 1797709448.7967086,
+    "ast_hash": "aa918e8b39f459da137cd9a21432134e",
+    "semantic_hash": ""
+  },
+  "src/pages/api/interview/bookings/[id]/evaluation.ts": {
+    "mtime": 1797709448.7841284,
+    "ast_hash": "a0bc7c76f9c6aa453eeff53bcfe44dfe",
+    "semantic_hash": ""
+  },
+  "src/pages/api/interview/bookings/[id]/start.ts": {
+    "mtime": 1797709448.7803872,
+    "ast_hash": "08a35280d8dadf013078741fdbf5599a",
+    "semantic_hash": ""
+  },
+  "src/pages/api/interview/me.ts": {
+    "mtime": 1797709256.531052,
+    "ast_hash": "f6f827cf2e005d7c4a16869faca2b7bc",
+    "semantic_hash": ""
+  },
+  "src/pages/api/interview/schedule.ts": {
+    "mtime": 1797709256.5361705,
+    "ast_hash": "effc3658ac82df228df6dc2a3bc85cea",
+    "semantic_hash": ""
+  },
+  "src/pages/interview/index.tsx": {
+    "mtime": 1797709448.605883,
+    "ast_hash": "0cbcede9ce0f14fbedca834794f4f87e",
+    "semantic_hash": ""
+  },
+  "src/pages/interview/score/[id].tsx": {
+    "mtime": 1797709448.8247201,
+    "ast_hash": "dab035d3a4a764895f95de92ecaebbea",
+    "semantic_hash": ""
+  },
+  "src/server/interview/evaluation-route.ts": {
+    "mtime": 1797709448.7734218,
+    "ast_hash": "65c1d354caacabe188e9cf90fe6afe06",
+    "semantic_hash": ""
+  },
+  "docs/interview-release.md": {
+    "mtime": 1797739097.4642463,
+    "ast_hash": "f5d2fbc9bba183ac841c7b4a1c380bdb",
+    "semantic_hash": ""
+  },
+  "src/components/ui/card.tsx": {
+    "mtime": 1797740313.8762522,
+    "ast_hash": "20e1f3475d20d3123de7c51fbc710f74",
+    "semantic_hash": ""
+  },
+  "src/components/ui/skeleton.tsx": {
+    "mtime": 1797740313.8813643,
+    "ast_hash": "560ece73453d248c1a3b48e305656550",
+    "semantic_hash": ""
   }
 }
