@@ -25,6 +25,11 @@ const timeLabel = new Intl.DateTimeFormat("en-US", {
   minute: "2-digit",
   timeZoneName: "short",
 });
+const wallTimeLabel = new Intl.DateTimeFormat("en-US", {
+  timeZone: INTERVIEW_TIME_ZONE,
+  hour: "numeric",
+  minute: "2-digit",
+});
 
 function isoDate(date: Date): string {
   return date.toISOString().split("T")[0];
@@ -113,6 +118,10 @@ export function openDaySlots(date: string, startTime: string, endTime: string, d
 
 export function formatInterviewTime(value: Date | string): string {
   return `${timeLabel.format(new Date(value))} (New York)`;
+}
+
+export function formatInterviewTimeRange(start: string, end: string): string {
+  return `${wallTimeLabel.format(new Date(start))} – ${formatInterviewTime(end)}`;
 }
 
 export function formatInterviewDateTime(value: Date | string): string {

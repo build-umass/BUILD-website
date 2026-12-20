@@ -36,9 +36,17 @@ test("account and invitation contention, expiry, reissue and retry persist safel
   const { queueInterviewInvitations } = model("invitations");
   const { drainInterviewOutbox } = model("outbox");
   const { signInPortal, portalCookie, getPortalSession } = model("sessions");
+  const { getAvailability, replaceAvailability } = model("availability");
   const period = await savePeriod({
     action: "create", name: "Synthetic access checks", startDate: "2099-01-16", endDate: "2099-01-16",
-    openDates: ["2099-01-16"], startTime: "09:00", endTime: "11:00", slotDurationMinutes: 60,
+    openDates: ["2099-01-16"], startTime: "09:00", endTime: "11:00", slotDurationMinutes: 30,
+    softwareDeveloperSlotDurationMinutes: 60,
+  });
+  await db.atsEmailTemplate.create({
+    data: {
+      role: "product_manager", kind: "interview", subject: "Synthetic PM invitation",
+      body: "Your custom code is {{ code }}. Keep it handy.",
+    },
   });
   let now = new Date("2099-01-14T18:00:00.000Z");
   const clock = () => now;
@@ -77,6 +85,10 @@ test("account and invitation contention, expiry, reissue and retry persist safel
     mail.text.includes("Interview role: Product Manager") ? "product_manager" : "software_developer",
     mail.text.match(/\b\d{7}\b/)[0],
   ]));
+  const pmMail = messages.find(({ subject }) => subject === "Synthetic PM invitation");
+  assert.ok(pmMail.text.startsWith(`Your custom code is ${codesByRole.get("product_manager")}. Keep it handy.\n`));
+  assert.doesNotMatch(pmMail.text, /Your seven-digit code|{{\s*code\s*}}/);
+  assert.ok(messages.some(({ text }) => text.includes(`Your seven-digit code: ${codesByRole.get("software_developer")}`)));
   const login = (input) => signInPortal(input, "synthetic-campus", clock);
   function withCookie({ token, identity }) {
     const name = portalCookie(token, new Date(identity.expiresAt)).split("=")[0];
@@ -84,6 +96,18 @@ test("account and invitation contention, expiry, reissue and retry persist safel
   }
   const oldPm = await login({ kind: "candidate", code: codesByRole.get("product_manager") });
   const sd = await login({ kind: "candidate", code: codesByRole.get("software_developer") });
+  const pmSession = await getPortalSession(withCookie(oldPm));
+  const pmAvailability = await getAvailability(pmSession, now);
+  const sdAvailability = await getAvailability(await getPortalSession(withCookie(sd)), now);
+  assert.equal(pmAvailability.slots.length, 4);
+  assert.ok(pmAvailability.slots.every(({ role }) => role === "product_manager"));
+  assert.equal(sdAvailability.slots.length, 2);
+  assert.ok(sdAvailability.slots.every(({ role }) => role === "software_developer"));
+  const savePm = (slotIds) => replaceAvailability(pmSession, {
+    periodId: period.id, gridVersion: period.gridVersion, availabilityVersion: pmAvailability.availabilityVersion, slotIds,
+  }, now);
+  await assert.rejects(savePm([sdAvailability.slots[0].id]), { code: "INVALID_INPUT" });
+  assert.deepEqual((await savePm([pmAvailability.slots[0].id])).slotIds, [pmAvailability.slots[0].id]);
   const repeat = await login({ kind: "candidate", code: codesByRole.get("product_manager") });
   assert.equal(repeat.identity.role, "product_manager");
   assert.notEqual(repeat.token, oldPm.token);
@@ -116,8 +140,10 @@ test("account and invitation contention, expiry, reissue and retry persist safel
   assert.equal("passwordHash" in interviewer, false);
   const interviewerLogin = await login({ kind: "interviewer", email: interviewer.email, password });
   assert.deepEqual(interviewerLogin.identity.permittedRoles, ["product_manager", "software_developer"]);
+  const interviewerAvailability = await getAvailability(await getPortalSession(withCookie(interviewerLogin)), now);
+  assert.equal(interviewerAvailability.slots.length, 6);
   const candidate = await db.interviewParticipation.findFirstOrThrow({ where: { periodId: period.id, role: "product_manager" } });
-  const slot = await db.interviewSlot.findFirstOrThrow({ where: { periodId: period.id } });
+  const slot = await db.interviewSlot.findFirstOrThrow({ where: { periodId: period.id, role: "product_manager" } });
   await db.interviewBooking.create({ data: {
     periodId: period.id, participationId: candidate.id, personId: candidate.personId, role: candidate.role,
     interviewerId: interviewer.id, slotId: slot.id,

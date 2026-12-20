@@ -39,6 +39,7 @@ export interface InterviewSlotView {
   date: string;
   startsAt: string;
   endsAt: string;
+  role?: CandidateRole | null;
 }
 export interface InterviewGrid {
   periodId: string;
@@ -54,8 +55,10 @@ export interface PeriodConfig {
   startTime: string;
   endTime: string;
   slotDurationMinutes: number;
+  softwareDeveloperSlotDurationMinutes?: number;
 }
 export interface InterviewPeriodView extends PeriodConfig {
+  softwareDeveloperSlotDurationMinutes: number;
   id: string;
   isOpen: boolean;
   candidateAccessEndsAt: string;

@@ -346,6 +346,12 @@ test("template rendering preserves literal dollar signs and validates four uniqu
     "Alex $& Doe Software Developer",
   );
   const templates = h.api.getDefaultEmailTemplates();
+  const interviewBody = "Hi {{firstName}}, use {{ code }}.";
+  assert.equal(h.api.renderEmailTemplate(interviewBody, candidate, "0012345"), "Hi Alex, use 0012345.");
+  assert.equal(h.api.renderEmailTemplate(interviewBody, candidate), "Hi Alex, use .");
+  assert.equal(h.api.emailTemplateSchema.safeParse({ ...templates[0], body: interviewBody }).success, true);
+  assert.equal(h.api.emailTemplateSchema.safeParse({ ...templates[1], body: interviewBody }).success, false);
+  assert.equal(h.api.emailTemplateSchema.safeParse({ ...templates[0], subject: "{{code}}" }).success, false);
   assert.equal(
     h.api.emailTemplatesSchema.safeParse({ templates }).success,
     true,
@@ -356,7 +362,7 @@ test("template rendering preserves literal dollar signs and validates four uniqu
     }).success,
     false,
   );
-  for (const body of ["{{unknown}}", "{{firstName}", "{{{firstName}}}"]) {
+  for (const body of ["{{unknown}}", "{{firstName}", "{{{firstName}}}", "{{first{{code}}Name}}"]) {
     assert.equal(
       h.api.emailTemplatesSchema.safeParse({
         templates: [{ ...templates[0], body }, ...templates.slice(1)],

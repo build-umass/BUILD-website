@@ -173,6 +173,10 @@ test("solves independent components without a cross-product of search states", (
   assert.equal(result.assignments.length, 6);
 });
 
+function overlaps(first, second) {
+  return first.startsAt < second.endsAt && second.startsAt < first.endsAt;
+}
+
 function checkFeasibility(input, result) {
   assert.equal(result.scheduledCount, result.assignments.length);
   assert.equal(result.unscheduledCount, result.unscheduled.length);
@@ -182,15 +186,15 @@ function checkFeasibility(input, result) {
   const staff = new Map(
     input.interviewers.map((row) => [row.interviewerId, row]),
   );
-  const personSlots = new Set();
-  const interviewerSlots = new Set();
+  const bySlot = new Map(input.slots.map((slot) => [slot.id, slot]));
+  const booked = [];
   function reserve(personId, interviewerId, slotId) {
-    const personSlot = `${personId}/${slotId}`;
-    const interviewerSlot = `${interviewerId}/${slotId}`;
-    assert.equal(personSlots.has(personSlot), false);
-    assert.equal(interviewerSlots.has(interviewerSlot), false);
-    personSlots.add(personSlot);
-    interviewerSlots.add(interviewerSlot);
+    const slot = bySlot.get(slotId);
+    for (const other of booked) {
+      if (other.personId === personId || other.interviewerId === interviewerId)
+        assert.equal(overlaps(slot, other.slot), false);
+    }
+    booked.push({ slot, personId, interviewerId });
   }
   for (const fixed of input.fixedBookings) {
     pending.delete(fixed.participationId);
@@ -204,6 +208,8 @@ function checkFeasibility(input, result) {
     assert.ok(iv.permittedRoles.includes(app.role));
     assert.ok(app.slotIds.includes(booking.slotId));
     assert.ok(iv.slotIds.includes(booking.slotId));
+    const slot = bySlot.get(booking.slotId);
+    assert.ok(!slot.role || slot.role === app.role);
     assert.ok(
       Date.parse(input.slots.find(({ id }) => id === booking.slotId).startsAt) >
         now.getTime(),
@@ -226,6 +232,7 @@ function exhaustiveMaximum(input) {
   const slots = input.slots.filter(
     ({ startsAt }) => Date.parse(startsAt) > now.getTime(),
   );
+  const bySlot = new Map(input.slots.map((slot) => [slot.id, slot]));
   const used = [...input.fixedBookings];
   function visit(index) {
     if (index === unmatched.length)
@@ -233,8 +240,9 @@ function exhaustiveMaximum(input) {
 
     let best = visit(index + 1);
     const app = unmatched[index];
-    for (const { id: slotId } of slots) {
-      if (!app.slotIds.includes(slotId)) continue;
+    for (const slot of slots) {
+      const { id: slotId, role } = slot;
+      if (!app.slotIds.includes(slotId) || (role && role !== app.role)) continue;
       for (const iv of input.interviewers) {
         if (
           !iv.permittedRoles.includes(app.role) ||
@@ -244,7 +252,7 @@ function exhaustiveMaximum(input) {
         if (
           used.some(
             (booking) =>
-              booking.slotId === slotId &&
+              overlaps(bySlot.get(booking.slotId), slot) &&
               (booking.personId === app.personId ||
                 booking.interviewerId === iv.interviewerId),
           )
@@ -272,26 +280,29 @@ test("matches an exhaustive oracle on 1,000 generated calendars and is input-ord
   }
   const pick = (values) => values.filter(() => random(2));
   for (let i = 0; i < 1_000; i++) {
+    const windows = i % 2 ? slots : mixedWindows(120);
+    const ids = windows.map(({ id }) => id);
     const input = snapshot(
       Array.from({ length: random(7) }, (_, index) =>
         application(
           `a${index}`,
           `p${Math.floor(index / 2)}`,
           index % 2 ? PM : SD,
-          ...pick(["9", "10", "11"]),
+          ...pick(ids),
         ),
       ),
       Array.from({ length: random(4) }, (_, index) =>
-        interviewer(`i${index}`, pick([PM, SD]), ...pick(["9", "10", "11"])),
+        interviewer(`i${index}`, pick([PM, SD]), ...pick(ids)),
       ),
     );
+    input.slots = windows;
     if (i % 4 === 0 && input.applications.length && input.interviewers.length) {
-      const { participationId, personId } = input.applications[0];
+      const { participationId, personId, role } = input.applications[0];
       input.fixedBookings.push({
         ...assignment(
           participationId,
           input.interviewers[0].interviewerId,
-          "9",
+          windows.find((slot) => !slot.role || slot.role === role).id,
         ),
         personId,
       });
@@ -321,6 +332,32 @@ test("matches an exhaustive oracle on 1,000 generated calendars and is input-ord
     };
     assert.deepEqual(scheduleInterviews(reordered, { now }), result);
   }
+});
+
+function mixedWindows(dayMinutes) {
+  return [[PM, 30], [SD, 45]].flatMap(([role, length]) =>
+    Array.from({ length: Math.floor(dayMinutes / length) }, (_, index) => ({
+      id: `${role}-${index}`, role, date: "2027-01-17",
+      startsAt: new Date(Date.UTC(2027, 0, 17, 12, index * length)).toISOString(),
+      endsAt: new Date(Date.UTC(2027, 0, 17, 12, (index + 1) * length)).toISOString(),
+    })),
+  );
+}
+
+test("a constrained mixed-duration calendar can prove an optimum without exhausting the search", () => {
+  const windows = mixedWindows(720);
+  const input = snapshot(
+    Array.from({ length: 36 }, (_, i) => {
+      const role = i % 2 ? PM : SD;
+      return application(`a${i}`, `p${i >> 1}`, role, ...windows.filter((slot) => slot.role === role).map(({ id }) => id));
+    }),
+    [interviewer("i", [PM, SD], ...windows.map(({ id }) => id))],
+  );
+  input.slots = windows;
+  const result = scheduleInterviews(input, { now, maxStates: 10 });
+  assert.equal(result.complete, true);
+  assert.equal(result.scheduledCount, 22);
+  checkFeasibility(input, result);
 });
 
 test("dense synthetic dual-role fixture with 60 interviewers reaches the optimum", (t) => {

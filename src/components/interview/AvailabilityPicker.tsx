@@ -1,5 +1,6 @@
 import { useId, useState, type FormEvent } from "react";
-import { formatInterviewTime } from "../../lib/interview/time";
+import { formatInterviewTimeRange } from "../../lib/interview/time";
+import { ROLE_LABELS } from "../../types/ats";
 import { INTERVIEW_WRITE_HEADERS, type AvailabilityResponse, type InterviewApiError, type InterviewSlotView } from "../../types/interview";
 
 interface Props {
@@ -100,7 +101,11 @@ function AvailabilityForm({ availability, onSaved }: Props) {
                       return next;
                     })}
                   />
-                  {formatInterviewTime(slot.startsAt)}{required && " · Booked"}{past && " · Past"}
+                  <span>
+                    {slot.role && `${ROLE_LABELS[slot.role]} · `}
+                    {formatInterviewTimeRange(slot.startsAt, slot.endsAt)}
+                    {required && " · Booked"}{past && " · Past"}
+                  </span>
                 </label>
               );
             })}

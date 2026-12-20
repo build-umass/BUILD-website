@@ -23,11 +23,18 @@ interface EmailCandidate {
   email: string;
 }
 
-export function hasValidPlaceholders(value: string): boolean {
+export function hasValidPlaceholders(value: string, allowCode = false): boolean {
   // Reject incomplete, nested, and unsupported template expressions.
   return !value
-    .replace(/{{\s*(fullName|firstName|position|email)\s*}}/g, "")
+    .replace(
+      allowCode ? /{{\s*(fullName|firstName|position|email|code)\s*}}/g : /{{\s*(fullName|firstName|position|email)\s*}}/g,
+      "",
+    )
     .match(/[{}]/);
+}
+
+export function hasInterviewCodePlaceholder(template: string): boolean {
+  return /{{\s*code\s*}}/.test(template);
 }
 
 export const emailTemplateSchema = z
@@ -41,20 +48,23 @@ export const emailTemplateSchema = z
       .max(200)
       .refine((value) => !/[\r\n]/.test(value), "Subject must be one line")
       .refine(
-        hasValidPlaceholders,
+        (subject) => hasValidPlaceholders(subject),
         `Use only ${placeholders.join(", ")} placeholders`,
       ),
     body: z
       .string()
       .trim()
       .min(1)
-      .max(20000)
-      .refine(
-        hasValidPlaceholders,
-        `Use only ${placeholders.join(", ")} placeholders`,
-      ),
+      .max(20000),
   })
-  .strict();
+  .strict()
+  .refine(
+    ({ kind, body }) => hasValidPlaceholders(body, kind === "interview"),
+    {
+      path: ["body"],
+      message: `Use only ${placeholders.join(", ")} placeholders. The code placeholder is available in interview messages.`,
+    },
+  );
 
 export const emailTemplatesSchema = z
   .object({
@@ -122,16 +132,18 @@ export async function saveEmailTemplates(
 export function renderEmailTemplate(
   template: string,
   candidate: EmailCandidate,
+  interviewCode?: string,
 ): string {
   const values: Record<string, string> = {
     fullName: candidate.fullName,
     firstName: candidate.fullName.trim().split(/\s+/)[0],
     position: ROLE_LABELS[candidate.role],
     email: candidate.email,
+    code: interviewCode ?? "",
   };
   // A function replacement keeps dollar signs in application answers literal.
   return template.replace(
-    /{{\s*(fullName|firstName|position|email)\s*}}/g,
+    /{{\s*(fullName|firstName|position|email|code)\s*}}/g,
     (_, key: string) => values[key],
   );
 }

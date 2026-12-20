@@ -52,6 +52,13 @@ async function getCurrentSession(tx: Prisma.TransactionClient, principal: Portal
   return current;
 }
 
+function availableSlotScope(current: PortalSession, requiredSlotIds: string[]): Prisma.InterviewSlotWhereInput {
+  const roles = current.kind === "candidate" ? [current.role] : current.permittedRoles;
+  return {
+    OR: [{ role: null }, { role: { in: roles } }, { id: { in: requiredSlotIds } }],
+  };
+}
+
 async function readAvailability(
   tx: Prisma.TransactionClient,
   current: PortalSession,
@@ -60,8 +67,9 @@ async function readAvailability(
 ): Promise<AvailabilityResponse> {
   const owner = await readOwner(tx, current, period.id, now);
   const slots = await tx.interviewSlot.findMany({
-    where: { periodId: period.id }, orderBy: { startsAt: "asc" },
-    select: { id: true, startsAt: true, endsAt: true, day: { select: { date: true } } },
+    where: { periodId: period.id, ...availableSlotScope(current, owner.requiredSlotIds) },
+    orderBy: [{ startsAt: "asc" }, { role: "asc" }],
+    select: { id: true, startsAt: true, endsAt: true, role: true, day: { select: { date: true } } },
   });
   const selected = new Set(owner.selections.map(({ slotId }) => slotId));
   const required = new Set(owner.requiredSlotIds);
@@ -115,8 +123,10 @@ export async function replaceAvailability(
       invalidSelection("Keep the times of your confirmed interviews");
     }
     const future = { periodId: period.id, startsAt: { gt: now } };
-    const validSlots = await tx.interviewSlot.count({ where: { ...future, id: { in: input.slotIds } } });
-    if (validSlots !== requested.size) invalidSelection("Select future times from the current interview period");
+    const validSlots = await tx.interviewSlot.count({
+      where: { ...future, ...availableSlotScope(current, owner.requiredSlotIds), id: { in: input.slotIds } },
+    });
+    if (validSlots !== requested.size) invalidSelection("Select future times available for your interview roles");
 
     const versionUpdate = { availabilityVersion: { increment: 1 }, submittedAt: now };
     if (current.kind === "candidate") {
