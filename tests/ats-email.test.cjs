@@ -182,12 +182,25 @@ function responseRecorder() {
 }
 
 function adminHandler(filename, authenticated, emailApi) {
-  return loadTypeScript(`src/pages/api/admin/ats/${filename}.ts`, {
+  const guard = loadTypeScript("src/server/admin-access.ts", {
     "next-auth/next": {
       getServerSession: async () =>
         authenticated ? { user: { id: "admin" } } : null,
     },
-    "../../auth/[...nextauth]": { authOptions: {} },
+    "../pages/api/auth/[...nextauth]": { authOptions: {} },
+  });
+  return loadTypeScript(`src/pages/api/admin/ats/${filename}.ts`, {
+    "../../../../server/admin-access": guard,
+    "../../../../server/interview/feature": { interviewsEnabled: () => false },
+    "../../../../server/interview/http": {
+      allowMethods(req, res, methods) {
+        if (methods.includes(req.method)) return true;
+        res.setHeader("Allow", methods.join(", "));
+        res.status(405).json({ error: "Method not allowed" });
+        return false;
+      },
+    },
+    "../../../../../database/db/models/interview/invitations": {},
     "../../../../../database/db/models/ats-email": emailApi,
     zod,
   }).default;

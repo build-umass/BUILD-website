@@ -1,6 +1,7 @@
 import type { ProductManager, SoftwareDeveloper } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "../prisma";
+import { updateApplicationStage } from "./interview/ats-lifecycle";
 import {
   PIPELINE_STAGES,
   type Candidate,
@@ -85,6 +86,10 @@ export async function updateCandidate(
   role: CandidateRole,
   data: CandidateUpdate,
 ): Promise<Candidate> {
+  if (data.stage !== undefined) {
+    return toCandidate(await updateApplicationStage(id, role, data), role);
+  }
+
   const application =
     role === "software_developer"
       ? await prisma.softwareDeveloper.update({ where: { id }, data })

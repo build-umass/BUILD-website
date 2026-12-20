@@ -112,7 +112,7 @@ test('candidate route enforces authentication, method, validation and missing-re
   let updates = 0;
   const handler = load('src/pages/api/admin/ats/candidates.ts', {
     'next-auth/next': { getServerSession: async () => session },
-    '../../auth/[...nextauth]': { authOptions: {} },
+    '../pages/api/auth/[...nextauth]': { authOptions: {} },
     '../../../../../database/db/models/ats': {
       ...model, listCandidates: async () => [candidate],
       updateCandidate: async (id, role, patch) => {
@@ -123,14 +123,16 @@ test('candidate route enforces authentication, method, validation and missing-re
       },
     },
   }).default;
-  const invoke = async (method, body) => {
+  const invoke = async (method, body, headers = {}) => {
     const res = response();
-    await handler({ method, body }, res);
+    await handler({ method, body, headers }, res);
     assert.equal(res.headers['Cache-Control'], 'no-store');
     return res;
   };
   assert.equal((await invoke('GET')).code, 401);
   assert.equal((await invoke('PATCH', {})).code, 401);
+  session = { user: { id: 'interviewer' } };
+  assert.equal((await invoke('GET')).code, 403);
   session = { user: { id: 'admin' } };
   assert.equal((await invoke('DELETE')).code, 405);
   assert.deepEqual((await invoke('GET')).body.candidates, [candidate]);
@@ -141,4 +143,20 @@ test('candidate route enforces authentication, method, validation and missing-re
   assert.equal(saved.body.candidate.stage, 'INTERVIEW');
   assert.equal(saved.body.candidate.starred, true);
   assert.equal((await invoke('PATCH', { id: 'missing', role: 'software_developer', starred: true })).code, 404);
+  const previousFlag = process.env.INTERVIEW_FEATURE_ENABLED;
+  const previousOrigin = process.env.INTERVIEW_PORTAL_ORIGIN;
+  try {
+    process.env.INTERVIEW_FEATURE_ENABLED = 'true';
+    process.env.INTERVIEW_PORTAL_ORIGIN = 'https://build.example.test';
+    const patch = { id: original.id, role: 'software_developer', starred: false };
+    assert.equal((await invoke('PATCH', patch)).code, 403);
+    assert.equal((await invoke('PATCH', patch, { origin: 'https://other.example.test', 'x-interview-request': '1' })).code, 403);
+    assert.equal((await invoke('PATCH', patch, { origin: 'https://build.example.test' })).code, 403);
+    assert.equal((await invoke('PATCH', patch, { origin: 'https://build.example.test', 'x-interview-request': '1' })).code, 200);
+  } finally {
+    if (previousFlag === undefined) delete process.env.INTERVIEW_FEATURE_ENABLED;
+    else process.env.INTERVIEW_FEATURE_ENABLED = previousFlag;
+    if (previousOrigin === undefined) delete process.env.INTERVIEW_PORTAL_ORIGIN;
+    else process.env.INTERVIEW_PORTAL_ORIGIN = previousOrigin;
+  }
 });
