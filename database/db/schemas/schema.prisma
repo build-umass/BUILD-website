@@ -95,6 +95,8 @@ model SoftwareDeveloper {
   confidenceCloud       Int      // 1-5 (GCP/Azure/AWS)
   confidenceDatabase    Int      // 1-5 (Postgres, MySQL, etc.)
 
+  interviewParticipations InterviewParticipation[]
+
   @@index([email])
   @@index([graduatingYear])
   @@index([stage])
@@ -132,6 +134,8 @@ model ProductManager {
   whyBuild              String   // Why interested in BUILD
   leadershipExperience  String   // Initiative/leadership example
   excitingTechnology    String   // What excites them about tech/PM/design
+
+  interviewParticipations InterviewParticipation[]
 
   @@index([email])
   @@index([graduatingYear])
@@ -182,4 +186,379 @@ model AtsEmailDelivery {
   @@unique([role, applicationId, kind])
   @@index([status])
   @@map("ats_email_deliveries")
+}
+
+enum CandidateRole {
+  software_developer
+  product_manager
+}
+
+enum InterviewBookingStatus {
+  SCHEDULED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum InterviewPreviewStatus {
+  DRAFT
+  DISCARDED
+  PUBLISHED
+}
+
+enum InterviewNotificationKind {
+  INVITATION
+  BOOKING_CONFIRMED
+  BOOKING_CHANGED
+  BOOKING_CANCELLED
+}
+
+enum InterviewDeliveryStatus {
+  PENDING
+  SENDING
+  SENT
+  FAILED
+  UNCERTAIN
+  SUPPRESSED
+  EXPIRED
+}
+
+model InterviewPeriod {
+  id                    String   @id @default(cuid())
+  name                  String
+  isOpen                Boolean  @default(true)
+  startDate             String
+  endDate               String
+  startTime             String
+  endTime               String
+  slotDurationMinutes   Int      @default(30)
+  candidateAccessEndsAt DateTime @db.Timestamptz(3)
+  geometryFrozenAt      DateTime? @db.Timestamptz(3)
+  gridVersion           Int      @default(1)
+  inputRevision         Int      @default(1)
+  createdAt             DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt             DateTime @updatedAt @db.Timestamptz(3)
+
+  days     InterviewDay[]
+  people   InterviewPerson[]
+  roster   InterviewRoster[]
+  previews InterviewPreview[]
+
+  @@map("interview_periods")
+}
+
+model InterviewDay {
+  id       String          @id @default(cuid())
+  periodId String
+  date     String
+  period   InterviewPeriod @relation(fields: [periodId], references: [id], onDelete: Cascade)
+  slots    InterviewSlot[]
+
+  @@unique([periodId, date])
+  @@unique([periodId, id])
+  @@map("interview_days")
+}
+
+model InterviewSlot {
+  id       String       @id @default(cuid())
+  periodId String
+  dayId    String
+  startsAt DateTime     @db.Timestamptz(3)
+  endsAt   DateTime     @db.Timestamptz(3)
+  day      InterviewDay @relation(fields: [periodId, dayId], references: [periodId, id], onDelete: Cascade)
+
+  candidateSelections   InterviewCandidateSelection[]
+  interviewerSelections InterviewInterviewerSelection[]
+  bookings              InterviewBooking[]
+
+  @@unique([periodId, id])
+  @@unique([periodId, startsAt])
+  @@index([periodId, dayId])
+  @@index([startsAt])
+  @@map("interview_slots")
+}
+
+model InterviewPerson {
+  id              String                   @id @default(cuid())
+  periodId        String
+  normalizedEmail String
+  period          InterviewPeriod          @relation(fields: [periodId], references: [id], onDelete: Cascade)
+  participations  InterviewParticipation[]
+
+  @@unique([periodId, normalizedEmail])
+  @@unique([periodId, id])
+  @@map("interview_people")
+}
+
+model InterviewParticipation {
+  id                    String        @id @default(cuid())
+  periodId              String
+  personId              String
+  role                  CandidateRole
+  softwareDeveloperId   String?
+  productManagerId      String?
+  juniorEligible        Boolean       @default(false)
+  autoSchedulingBlocked Boolean       @default(false)
+  availabilityVersion   Int           @default(0)
+  submittedAt           DateTime?     @db.Timestamptz(3)
+
+  person            InterviewPerson               @relation(fields: [periodId, personId], references: [periodId, id], onDelete: Restrict)
+  softwareDeveloper SoftwareDeveloper?            @relation(fields: [softwareDeveloperId], references: [id], onDelete: Cascade)
+  productManager    ProductManager?               @relation(fields: [productManagerId], references: [id], onDelete: Cascade)
+  invitation        InterviewInvitation?
+  sessions          InterviewPortalSession[]
+  selections        InterviewCandidateSelection[]
+  bookings          InterviewBooking[]
+
+  @@unique([periodId, softwareDeveloperId])
+  @@unique([periodId, productManagerId])
+  @@unique([periodId, id])
+  @@unique([periodId, id, personId, role], map: "interview_participation_booking_key")
+  @@index([softwareDeveloperId])
+  @@index([productManagerId])
+  @@index([periodId, personId])
+  @@map("interview_participations")
+}
+
+model InterviewInvitation {
+  participationId String                 @id
+  codeDigest      String                 @unique
+  version         Int                    @default(1)
+  issuedAt        DateTime               @default(now()) @db.Timestamptz(3)
+  expiresAt       DateTime               @db.Timestamptz(3)
+  revokedAt       DateTime?              @db.Timestamptz(3)
+  participation   InterviewParticipation @relation(fields: [participationId], references: [id], onDelete: Cascade)
+
+  @@index([expiresAt])
+  @@map("interview_invitations")
+}
+
+// Reserve previously issued credential digests after reissue and deletion.
+model InterviewIssuedCode {
+  digest   String   @id
+  issuedAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@map("interview_issued_codes")
+}
+
+model Interviewer {
+  id              String          @id @default(cuid())
+  name            String
+  normalizedEmail String          @unique
+  passwordHash    String
+  permittedRoles  CandidateRole[]
+  disabledAt      DateTime?       @db.Timestamptz(3)
+  version         Int             @default(1)
+  createdAt       DateTime        @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime        @updatedAt @db.Timestamptz(3)
+
+  roster      InterviewRoster[]
+  sessions    InterviewPortalSession[]
+  evaluations InterviewEvaluation[]
+
+  @@map("interviewers")
+}
+
+model InterviewRoster {
+  periodId            String
+  interviewerId       String
+  availabilityVersion Int                             @default(0)
+  submittedAt         DateTime?                       @db.Timestamptz(3)
+  removedAt           DateTime?                       @db.Timestamptz(3)
+  period              InterviewPeriod                 @relation(fields: [periodId], references: [id], onDelete: Restrict)
+  interviewer         Interviewer                     @relation(fields: [interviewerId], references: [id], onDelete: Restrict)
+  selections          InterviewInterviewerSelection[]
+  bookings            InterviewBooking[]
+
+  @@id([periodId, interviewerId])
+  @@index([interviewerId])
+  @@map("interview_roster")
+}
+
+model InterviewPortalSession {
+  id                String    @id @default(cuid())
+  tokenDigest       String    @unique
+  participationId   String?
+  invitationVersion Int?
+  interviewerId     String?
+  createdAt         DateTime  @default(now()) @db.Timestamptz(3)
+  expiresAt         DateTime  @db.Timestamptz(3)
+  revokedAt         DateTime? @db.Timestamptz(3)
+
+  participation InterviewParticipation? @relation(fields: [participationId], references: [id], onDelete: Cascade)
+  interviewer   Interviewer?            @relation(fields: [interviewerId], references: [id], onDelete: Restrict)
+
+  @@index([expiresAt])
+  @@index([participationId])
+  @@index([interviewerId])
+  @@map("interview_portal_sessions")
+}
+
+model InterviewLoginCounter {
+  scope       String
+  key         String
+  windowStart DateTime @db.Timestamptz(3)
+  attempts    Int      @default(0)
+
+  @@id([scope, key, windowStart])
+  @@index([windowStart])
+  @@map("interview_login_counters")
+}
+
+model InterviewCandidateSelection {
+  periodId        String
+  participationId String
+  slotId          String
+  participation   InterviewParticipation @relation(fields: [periodId, participationId], references: [periodId, id], onDelete: Cascade)
+  slot            InterviewSlot          @relation(fields: [periodId, slotId], references: [periodId, id], onDelete: Cascade)
+
+  @@id([participationId, slotId])
+  @@index([periodId, participationId])
+  @@index([periodId, slotId])
+  @@map("interview_candidate_selections")
+}
+
+model InterviewInterviewerSelection {
+  periodId      String
+  interviewerId String
+  slotId        String
+  roster        InterviewRoster @relation(fields: [periodId, interviewerId], references: [periodId, interviewerId], onDelete: Cascade)
+  slot          InterviewSlot   @relation(fields: [periodId, slotId], references: [periodId, id], onDelete: Cascade)
+
+  @@id([periodId, interviewerId, slotId])
+  @@index([periodId, slotId])
+  @@map("interview_interviewer_selections")
+}
+
+model InterviewPreview {
+  id            String                 @id @default(cuid())
+  periodId      String
+  inputRevision Int
+  status        InterviewPreviewStatus @default(DRAFT)
+  complete      Boolean
+  proposed      Json
+  publishResult Json?
+  createdAt     DateTime               @default(now()) @db.Timestamptz(3)
+  expiresAt     DateTime               @db.Timestamptz(3)
+  publishedAt   DateTime?              @db.Timestamptz(3)
+  period        InterviewPeriod        @relation(fields: [periodId], references: [id], onDelete: Cascade)
+
+  @@index([periodId, status])
+  @@index([expiresAt])
+  @@map("interview_previews")
+}
+
+model InterviewBooking {
+  id                    String                 @id @default(cuid())
+  periodId              String
+  participationId       String
+  personId              String
+  role                  CandidateRole
+  interviewerId         String
+  slotId                String
+  status                InterviewBookingStatus @default(SCHEDULED)
+  version               Int                    @default(1)
+  rubricVersionId       String?
+  juniorEligibleAtStart Boolean?
+  startedAt             DateTime?              @db.Timestamptz(3)
+  createdAt             DateTime               @default(now()) @db.Timestamptz(3)
+  updatedAt             DateTime               @updatedAt @db.Timestamptz(3)
+
+  participation InterviewParticipation    @relation(fields: [periodId, participationId, personId, role], references: [periodId, id, personId, role], onDelete: Cascade)
+  roster        InterviewRoster           @relation(fields: [periodId, interviewerId], references: [periodId, interviewerId], onDelete: Restrict)
+  slot          InterviewSlot             @relation(fields: [periodId, slotId], references: [periodId, id], onDelete: Restrict)
+  rubric        InterviewRubricVersion?   @relation(fields: [rubricVersionId, role], references: [id, role], onDelete: Restrict)
+  history       InterviewBookingHistory[]
+  evaluation    InterviewEvaluation?
+
+  @@unique([id, interviewerId])
+  @@index([periodId, participationId])
+  @@index([periodId, slotId])
+  @@index([periodId, interviewerId, status])
+  @@index([interviewerId, status, slotId], map: "interview_bookings_interviewer_calendar_idx")
+  @@map("interview_bookings")
+}
+
+model InterviewBookingHistory {
+  id        String           @id @default(cuid())
+  bookingId String
+  version   Int
+  actorKind String
+  actorId   String?
+  before    Json?
+  after     Json
+  createdAt DateTime         @default(now()) @db.Timestamptz(3)
+  booking   InterviewBooking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@unique([bookingId, version])
+  @@map("interview_booking_history")
+}
+
+model InterviewRubricVersion {
+  id         String             @id @default(cuid())
+  role       CandidateRole
+  version    Int
+  definition Json
+  maxPoints  Int
+  createdAt  DateTime           @default(now()) @db.Timestamptz(3)
+  bookings   InterviewBooking[]
+
+  @@unique([role, version])
+  @@unique([id, role])
+  @@map("interview_rubric_versions")
+}
+
+model InterviewEvaluation {
+  bookingId      String           @id
+  interviewerId  String
+  answers        Json
+  points         Int
+  maxPoints      Int
+  interviewNotes String           @default("")
+  submittedAt    DateTime         @default(now()) @db.Timestamptz(3)
+  booking        InterviewBooking @relation(fields: [bookingId, interviewerId], references: [id, interviewerId], onDelete: Cascade, onUpdate: Restrict)
+  author         Interviewer      @relation(fields: [interviewerId], references: [id], onDelete: Restrict)
+
+  @@unique([bookingId, interviewerId])
+  @@index([interviewerId])
+  @@map("interview_evaluations")
+}
+
+// The recipient and event snapshot survive booking/application deletion.
+model InterviewNotification {
+  id              String                     @id @default(cuid())
+  eventKey        String
+  revision        Int
+  recipientKey    String
+  recipientEmail  String
+  kind            InterviewNotificationKind
+  participationId String
+  bookingId       String?
+  payload         Json
+  status          InterviewDeliveryStatus    @default(PENDING)
+  attempts        Int                        @default(0)
+  availableAt     DateTime                   @default(now()) @db.Timestamptz(3)
+  claimedAt       DateTime?                  @db.Timestamptz(3)
+  sentAt          DateTime?                  @db.Timestamptz(3)
+  providerId      String?
+  lastError       String?
+  createdAt       DateTime                   @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime                   @updatedAt @db.Timestamptz(3)
+  secret          InterviewInvitationSecret?
+
+  @@unique([eventKey, revision, recipientKey])
+  @@index([status, availableAt])
+  @@index([participationId, status])
+  @@index([bookingId, revision])
+  @@map("interview_notifications")
+}
+
+model InterviewInvitationSecret {
+  notificationId String                @id
+  ciphertext     Bytes
+  expiresAt      DateTime              @db.Timestamptz(3)
+  notification   InterviewNotification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+
+  @@index([expiresAt])
+  @@map("interview_invitation_secrets")
 }

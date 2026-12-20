@@ -2,6 +2,7 @@ import 'next-auth';
 
 declare module 'next-auth' {
   interface Session {
+    adminSessionId?: string;
     user: {
       id: string;
       name?: string | null;

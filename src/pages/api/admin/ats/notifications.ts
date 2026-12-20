@@ -1,11 +1,18 @@
 import type { NextApiRequest, NextApiResponse } from "next";
-import { getServerSession } from "next-auth/next";
+import { requireAdmin } from "../../../../server/admin-access";
+import { interviewsEnabled } from "../../../../server/interview/feature";
+import { allowMethods, requireInterviewWrite, sendInterviewError } from "../../../../server/interview/http";
 import { z } from "zod";
-import { authOptions } from "../../auth/[...nextauth]";
 import {
   isEmailConfigured,
   sendStageNotifications,
 } from "../../../../../database/db/models/ats-email";
+
+import {
+  invitationBatchSchema,
+  listInvitationDelivery,
+  queueInterviewInvitations,
+} from "../../../../../database/db/models/interview/invitations";
 
 export const config = { maxDuration: 60 };
 const notificationSchema = z
@@ -16,18 +23,30 @@ export default async function handler(
   req: NextApiRequest,
   res: NextApiResponse,
 ) {
-  const session = await getServerSession(req, res, authOptions);
-  if (!session) return res.status(401).json({ error: "Unauthorized" });
-  res.setHeader("Cache-Control", "no-store");
-  if (req.method !== "POST") {
-    res.setHeader("Allow", "POST");
-    return res.status(405).json({ error: "Method not allowed" });
+  if (!(await requireAdmin(req, res))) return;
+  const enabled = interviewsEnabled();
+  if (!allowMethods(req, res, enabled ? ["GET", "POST"] : ["POST"])) return;
+  if (enabled) {
+    if (req.method === "POST" && !requireInterviewWrite(req, res)) return;
+    if (req.method === "GET" || req.body?.kind === "interview") {
+      try {
+        if (req.method === "GET") return res.status(200).json(await listInvitationDelivery());
+        const parsed = invitationBatchSchema.safeParse(req.body);
+        if (!parsed.success) {
+          return res.status(422).json({ code: "INVALID_INPUT", error: "Choose a valid invitation action" });
+        }
+        return res.status(200).json(await queueInterviewInvitations(parsed.data));
+      } catch (error) {
+        if (sendInterviewError(res, error)) return;
+        console.error("Interview invitation request failed");
+        return res.status(500).json({ code: "INVITATION_REQUEST_FAILED", error: "Unable to manage interview invitations" });
+      }
+    }
   }
   const parsed = notificationSchema.safeParse(req.body);
-  if (!parsed.success)
-    return res
-      .status(400)
-      .json({ error: "Choose interview or offer notifications" });
+  if (!parsed.success) {
+    return res.status(400).json({ error: "Choose interview or offer notifications" });
+  }
   if (!isEmailConfigured())
     return res
       .status(503)
