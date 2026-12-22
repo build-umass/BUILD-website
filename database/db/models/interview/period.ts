@@ -3,8 +3,9 @@ import { z } from "zod";
 import { candidateAccessEnd, openDaySlots, parseNewYorkDateTime } from "../../../../src/lib/interview/time";
 import { InterviewError } from "../../../../src/server/interview/http";
 import type { CandidateRole } from "../../../../src/types/ats";
-import type { InterviewPeriodView, InterviewSlotView, PeriodConfig, SavePeriodRequest } from "../../../../src/types/interview";
+import { MAX_INTERVIEW_BUFFER_MINUTES, type InterviewPeriodView, type InterviewSlotView, type PeriodConfig, type SavePeriodRequest } from "../../../../src/types/interview";
 import { prisma } from "../../prisma";
+import { findBookingSpacingConflict } from "./booking-spacing";
 import { lockPeriodCatalog, withInterviewPeriod } from "./transactions";
 
 const id = z.string().min(1).max(128);
@@ -13,6 +14,7 @@ const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const time = z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/);
 const duration = z.number().int().positive().max(1439);
 const softwareDeveloperSlotDurationMinutes = duration.optional();
+const bufferTimeMinutes = z.number().int().min(0).max(MAX_INTERVIEW_BUFFER_MINUTES).optional();
 const fields = {
   name: z.string().trim().min(1).max(160),
   startDate: date,
@@ -25,11 +27,11 @@ const fields = {
 export const periodQuerySchema = z.object({ periodId: id.optional() }).strict();
 export const savePeriodSchema = z.discriminatedUnion("action", [
   z.object({
-    action: z.literal("create"), ...fields, slotDurationMinutes: duration.default(30), softwareDeveloperSlotDurationMinutes,
+    action: z.literal("create"), ...fields, slotDurationMinutes: duration.default(30), softwareDeveloperSlotDurationMinutes, bufferTimeMinutes,
   }).strict(),
   z.object({
     action: z.literal("update"), periodId: id, expectedRevision: revision,
-    ...fields, slotDurationMinutes: duration, softwareDeveloperSlotDurationMinutes,
+    ...fields, slotDurationMinutes: duration, softwareDeveloperSlotDurationMinutes, bufferTimeMinutes,
   }).strict(),
   z.object({ action: z.literal("close"), periodId: id, expectedRevision: revision, confirm: z.literal(true) }).strict(),
 ]);
@@ -42,6 +44,7 @@ function toView(period: PeriodWithDays): InterviewPeriodView {
   return {
     id, name, startDate, endDate, startTime, endTime, slotDurationMinutes, isOpen, gridVersion, inputRevision,
     softwareDeveloperSlotDurationMinutes: period.softwareDeveloperSlotDurationMinutes ?? slotDurationMinutes,
+    bufferTimeMinutes: period.bufferTimeMinutes,
     openDates: period.days.map(({ date }) => date),
     candidateAccessEndsAt: period.candidateAccessEndsAt.toISOString(),
     geometryFrozen: period.geometryFrozenAt !== null,
@@ -207,10 +210,24 @@ export async function savePeriod(input: SavePeriodRequest): Promise<InterviewPer
         "The schedule grid is locked after the first invitation or submission. Review opening a new period to change it.");
     }
     const { name, startDate, endDate, startTime, endTime, slotDurationMinutes } = input;
+    const nextBuffer = input.bufferTimeMinutes ?? period.bufferTimeMinutes;
+    if (nextBuffer > period.bufferTimeMinutes) {
+      const bookings = await tx.interviewBooking.findMany({
+        where: { periodId: period.id, status: { not: "CANCELLED" } },
+        select: { id: true, interviewerId: true, personId: true, slot: { select: { startsAt: true, endsAt: true } } },
+      });
+      const pair = findBookingSpacingConflict(bookings, nextBuffer * 60_000, new Date());
+      if (pair) {
+        throw new InterviewError(409, "BUFFER_CONFLICT",
+          "Existing bookings leave less than this break. Move or cancel the affected interviews before increasing the buffer.",
+          { bookingIds: pair.map(({ id }) => id) });
+      }
+    }
     if (!geometryChanges) {
-      if (name === period.name) return toView(current);
+      if (name === period.name && nextBuffer === period.bufferTimeMinutes) return toView(current);
       return toView(await tx.interviewPeriod.update({
-        where: { id: period.id }, data: { name, inputRevision: { increment: 1 } }, include: periodInclude,
+        where: { id: period.id },
+        data: { name, bufferTimeMinutes: nextBuffer, inputRevision: { increment: 1 } }, include: periodInclude,
       }));
     }
     const geometry = buildPeriodGeometry(input);
@@ -219,6 +236,7 @@ export async function savePeriod(input: SavePeriodRequest): Promise<InterviewPer
       where: { id: period.id },
       data: {
         name, startDate, endDate, startTime, endTime, slotDurationMinutes,
+        bufferTimeMinutes: nextBuffer,
         softwareDeveloperSlotDurationMinutes: input.softwareDeveloperSlotDurationMinutes ?? null,
         candidateAccessEndsAt: geometry.candidateAccessEndsAt,
         gridVersion: { increment: 1 }, inputRevision: { increment: 1 },

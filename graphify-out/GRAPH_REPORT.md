@@ -1,16 +1,16 @@
 # Graph Report - BUILD-website  (2026-12-22)
 
 ## Corpus Check
-- 145 files · ~756,146 words
+- 147 files · ~756,548 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
-- 1028 nodes · 1994 edges · 156 communities (55 shown, 101 thin omitted)
-- Extraction: 99% EXTRACTED · 1% INFERRED · 0% AMBIGUOUS · INFERRED: 10 edges (avg confidence: 0.78)
+- 1031 nodes · 2000 edges · 160 communities (56 shown, 104 thin omitted)
+- Extraction: 100% EXTRACTED · 0% INFERRED · 0% AMBIGUOUS · INFERRED: 10 edges (avg confidence: 0.78)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `79b89249`
+- Built from commit: `83f8db28`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -164,7 +164,11 @@
 - [[_COMMUNITY_Applicant tracking system|Applicant tracking system]]
 - [[_COMMUNITY_Quick Start|Quick Start]]
 - [[_COMMUNITY_Interview Wave 4 release evidence|Interview Wave 4 release evidence]]
+- [[_COMMUNITY_previews.ts|previews.ts]]
 - [[_COMMUNITY_id.tsx|[id].tsx]]
+- [[_COMMUNITY_eligibility.ts|eligibility.ts]]
+- [[_COMMUNITY_product-manager-application.ts|product-manager-application.ts]]
+- [[_COMMUNITY_software-developer-application.ts|software-developer-application.ts]]
 - [[_COMMUNITY_PeriodSection.tsx|PeriodSection.tsx]]
 - [[_COMMUNITY_AvailabilityPicker.tsx|AvailabilityPicker.tsx]]
 
@@ -184,7 +188,7 @@
 - `EmailCandidate` --references--> `CandidateRole`  [EXTRACTED]
   database/db/models/ats-email.ts → src/types/ats.ts
 - `handler()` --calls--> `isEmailConfigured()`  [EXTRACTED]
-  src/pages/api/admin/ats/notifications.ts → database/db/models/ats-email.ts
+  src/pages/api/admin/ats/templates.ts → database/db/models/ats-email.ts
 - `handler()` --calls--> `sendApplicationConfirmation()`  [EXTRACTED]
   src/pages/api/applications/product-manager.ts → database/db/models/ats-email.ts
 - `handler()` --calls--> `sendApplicationConfirmation()`  [EXTRACTED]
@@ -198,15 +202,15 @@
 ## Hyperedges (group relationships)
 - **Application Management** — readme_application_system, readme_admin_dashboard, readme_application_status, readme_waitlist [EXTRACTED 1.00]
 
-## Communities (156 total, 101 thin omitted)
+## Communities (160 total, 104 thin omitted)
 
 ### Community 0 - "ATS Pipeline and Candidate Profiles"
 Cohesion: 0.08
 Nodes (34): candidateUpdateSchema, score, toCandidate(), updateCandidate(), updateApplicationStage(), answerLabel(), CandidateFilters, candidateKey() (+26 more)
 
 ### Community 1 - "Authentication and Application APIs"
-Cohesion: 0.05
-Nodes (20): invalidatePreviews(), lockAtsPeriods(), eligibilitySchema, id, participationWhere(), readParticipation(), id, name (+12 more)
+Cohesion: 0.17
+Nodes (12): invalidatePreviews(), lockAtsPeriods(), id, name, password, permittedRoles, saveInterviewerSchema, version (+4 more)
 
 ### Community 2 - "Documented Stack and Branding"
 Cohesion: 0.14
@@ -218,31 +222,31 @@ Nodes (46): dependencies, axios, bcryptjs, clsx, lucide-react, next, next-auth, 
 
 ### Community 4 - "ATS Email Delivery"
 Cohesion: 0.06
-Nodes (45): deliverCandidateEmail(), DeliveryKind, DeliveryResult, EmailCandidate, emailTemplateSchema, emailTemplatesSchema, getDefaultEmailTemplates(), getEmailTemplates() (+37 more)
+Nodes (44): deliverCandidateEmail(), DeliveryKind, DeliveryResult, EmailCandidate, emailTemplateSchema, emailTemplatesSchema, getDefaultEmailTemplates(), getEmailTemplates() (+36 more)
 
 ### Community 5 - "Responsive Navigation"
-Cohesion: 0.14
-Nodes (17): Navbar(), NavbarLg(), NavbarLgProps, NavbarLink(), NavbarLinkProps, NavbarMenu(), NavbarMenuProps, NavbarMenuItemProps (+9 more)
+Cohesion: 0.08
+Nodes (22): CompanyLogo, CompanyLogos(), Footer(), Navbar(), NavbarLg(), NavbarLgProps, NavbarLink(), NavbarLinkProps (+14 more)
 
 ### Community 6 - "Shared Layout and Public Pages"
-Cohesion: 0.06
-Nodes (21): ApplicationCardProps, ClosedApplicationsCard(), ClosedApplicationsCardProps, LookForCard(), LookForCardProps, WaitlistModalProps, CompanyLogo, CompanyLogos() (+13 more)
+Cohesion: 0.08
+Nodes (16): ApplicationCardProps, ClosedApplicationsCard(), ClosedApplicationsCardProps, LookForCard(), LookForCardProps, WaitlistModalProps, JumbotronHeader(), JumbotronHeaderProps (+8 more)
 
 ### Community 7 - "TypeScript Compiler Settings"
 Cohesion: 0.10
 Nodes (19): compilerOptions, allowJs, esModuleInterop, incremental, isolatedModules, jsx, lib, module (+11 more)
 
 ### Community 10 - "Application Landing Components"
-Cohesion: 0.08
-Nodes (60): sendStageNotifications(), listCandidates(), deleteApplications(), getAvailability(), replaceAvailability(), listAdminBookings(), listBookingPeriods(), applicationRefSchema (+52 more)
+Cohesion: 0.06
+Nodes (77): isEmailConfigured(), sendStageNotifications(), listCandidates(), deleteApplications(), getAvailability(), replaceAvailability(), listAdminBookings(), listBookingPeriods() (+69 more)
 
 ### Community 11 - "Runtime Package Dependencies"
-Cohesion: 0.10
-Nodes (28): availableSlotScope(), getCurrentSession(), id, periodNotFound(), readAvailability(), readOwner(), saveAvailabilitySchema, enforceLoginLimits() (+20 more)
+Cohesion: 0.21
+Nodes (11): availableSlotScope(), getCurrentSession(), id, periodNotFound(), readAvailability(), readOwner(), saveAvailabilitySchema, currentPrincipal() (+3 more)
 
 ### Community 12 - "Project Portfolio Components"
-Cohesion: 0.06
-Nodes (50): adminBookingView(), bookingAuditState(), bookingConflict(), BookingWithDetails, eligibleApplication(), interviewerAssignment(), linkedApplication, reserveTime() (+42 more)
+Cohesion: 0.12
+Nodes (28): adminBookingView(), bookingAuditState(), bookingConflict(), BookingWithDetails, eligibleApplication(), interviewerAssignment(), linkedApplication, validateAssignments() (+20 more)
 
 ### Community 13 - "Graphify knowledge graph"
 Cohesion: 0.25
@@ -250,7 +254,7 @@ Nodes (7): Freshness and limitations, Graphify knowledge graph, Next.js upgrade 
 
 ### Community 16 - "Authentication and Application APIs"
 Cohesion: 0.20
-Nodes (16): ManualBooking(), AssignmentDialog(), Props, scoringHref(), portalRequest(), PortalRequestError, usePortalResource(), PortalAvailability() (+8 more)
+Nodes (16): AssignmentDialog(), Props, scoringHref(), portalRequest(), PortalRequestError, usePortalResource(), PortalAvailability(), PortalCandidate() (+8 more)
 
 ### Community 17 - "Application Roles and FAQs"
 Cohesion: 0.40
@@ -321,32 +325,32 @@ Cohesion: 0.67
 Nodes (3): Upward Bound program website, Student program benefits, Year-round development and expectations
 
 ### Community 76 - "scheduling.ts"
-Cohesion: 0.27
-Nodes (9): portalWeekStart(), scheduleHref(), getServerSideProps(), InterviewPage(), Props, SessionState, tabColor(), SessionResponse (+1 more)
+Cohesion: 0.31
+Nodes (8): portalWeekStart(), scheduleHref(), InterviewPage(), Props, SessionState, tabColor(), SessionResponse, SuccessResponse
 
 ### Community 77 - "BUILD UMass interview implementation plan"
 Cohesion: 0.13
 Nodes (15): A · Foundation and integration, API hand-off, B · Access, invitations and delivery, BUILD UMass interview implementation plan, C · Period, availability and tracking, D · Scheduling engine, Dispatch order, E · Preview, publication and schedule operations (+7 more)
 
 ### Community 78 - "admin.tsx"
-Cohesion: 0.09
-Nodes (26): allowedRubric(), audit(), auditSnapshot(), bookingNotFound(), completed(), EvaluationBooking, evaluationBookingQuery, evaluationResult() (+18 more)
+Cohesion: 0.05
+Nodes (41): allowedRubric(), audit(), auditSnapshot(), bookingNotFound(), completed(), EvaluationBooking, evaluationBookingQuery, evaluationResult() (+33 more)
 
 ### Community 79 - "CandidateRole"
-Cohesion: 0.11
-Nodes (15): baseField, bonus, feedback, fieldId, fieldSchema, initialDefinitions, initialRubric(), label (+7 more)
+Cohesion: 0.12
+Nodes (13): bufferTimeMinutes, date, duration, fields, id, periodInclude, PeriodWithDays, readPeriod() (+5 more)
 
 ### Community 80 - "PeriodSection.tsx"
 Cohesion: 0.12
-Nodes (28): ApplicationEdges, CandidateRole, NotificationSummary, AdminBookingView, ApplicationRef, BOOKING_STATUSES, BookingCandidateOption, BookingInterviewerOption (+20 more)
+Nodes (25): ApplicationEdges, CandidateRole, NotificationSummary, ApplicationRef, BOOKING_STATUSES, BookingCandidateOption, BookingInterviewerOption, CandidateInterviewStatus (+17 more)
 
 ### Community 81 - "AccountsSection.tsx"
 Cohesion: 0.09
-Nodes (16): number, views, ManualAction, reasonLabels, ScheduleRequestError, statusLabels, BookingPeriodsResponse, BookingResponse (+8 more)
+Nodes (16): number, views, ManualAction, ManualBooking(), reasonLabels, ScheduleRequestError, statusLabels, BookingPeriodsResponse (+8 more)
 
 ### Community 82 - "AvailabilityPicker.tsx"
-Cohesion: 0.16
-Nodes (22): PortalBooking, readInterviewWeek(), weekBounds(), weekQuerySchema, addCalendarDays(), calendarDate(), candidateAccessEnd(), dateTimeLabel (+14 more)
+Cohesion: 0.12
+Nodes (28): buildPeriodGeometry(), invalidGeometry(), PortalBooking, readInterviewWeek(), toAssignment(), weekBounds(), weekQuerySchema, InterviewerPortalSession (+20 more)
 
 ### Community 83 - "Interview API contracts"
 Cohesion: 0.22
@@ -358,7 +362,7 @@ Nodes (10): weekDays(), weekLabel(), PortalSchedule(), ScheduleProps, ScheduleWe
 
 ### Community 85 - "DeliverySection.tsx"
 Cohesion: 0.13
-Nodes (19): CalendarAppointment(), InterviewCalendar(), roleAppearance, statusLabels, calendarDays(), CalendarEntry, CalendarPlacement, calendarTimeRange() (+11 more)
+Nodes (21): CalendarAppointment(), InterviewCalendar(), roleAppearance, statusLabels, calendarDays(), CalendarEntry, CalendarPlacement, calendarTimeRange() (+13 more)
 
 ### Community 86 - "TrackingSection.tsx"
 Cohesion: 0.33
@@ -366,15 +370,15 @@ Nodes (3): deliveryLabels, CandidateTrackingRow, TrackingResponse
 
 ### Community 146 - "rubrics.ts"
 Cohesion: 0.12
-Nodes (24): balanceInterviewerWorkload(), bookingCalendar(), BookingWindow, buildGraph(), Exclusions, findComponents(), findOverlappingSlots(), findResourceConflicts() (+16 more)
+Nodes (24): balanceInterviewerWorkload(), bookingCalendar(), BookingWindow, buildGraph(), Exclusions, findComponents(), findConflictingSlots(), findResourceConflicts() (+16 more)
 
 ### Community 147 - "ScoringSection.tsx"
 Cohesion: 0.18
 Nodes (9): changeType(), newId(), ScoringSection(), Section, rubricMaximum(), RubricDefinition, RubricResponse, RubricsResponse (+1 more)
 
 ### Community 148 - "CandidateInterviewDetails.tsx"
-Cohesion: 0.22
-Nodes (4): EligibilityResponse, EligibilityStatusResponse, EvaluationHistoryResponse, RubricField
+Cohesion: 0.12
+Nodes (8): Props, ScoringForm(), EligibilityResponse, EligibilityStatusResponse, EvaluationHistoryResponse, EvaluationResponse, InterviewApiError, RubricField
 
 ### Community 149 - "pinnedForm"
 Cohesion: 0.40
@@ -392,37 +396,41 @@ Nodes (7): 1. Install Dependencies, 2. Configure Environment Variables, 3. Gener
 Cohesion: 0.40
 Nodes (5): Interview Wave 4 release evidence, Load and latency, Release and rollback, Reproduce, Verification
 
-### Community 154 - "[id].tsx"
-Cohesion: 0.29
-Nodes (4): getServerSideProps(), Props, ScoringForm(), EvaluationResponse
+### Community 153 - "previews.ts"
+Cohesion: 0.20
+Nodes (11): minutesCovered(), previewWorkload(), createPreview(), id, missingPreview(), PreviewDraft, previewRequestSchema, savePreview() (+3 more)
+
+### Community 155 - "eligibility.ts"
+Cohesion: 0.33
+Nodes (4): eligibilitySchema, id, participationWhere(), readParticipation()
 
 ### Community 162 - "PeriodSection.tsx"
 Cohesion: 0.22
 Nodes (6): emptyDraft, PeriodSection(), InterviewPeriodView, PeriodConfig, PeriodResponse, SavePeriodRequest
 
 ### Community 163 - "AvailabilityPicker.tsx"
-Cohesion: 0.20
-Nodes (8): minutesCovered(), previewWorkload(), Props, AvailabilityResponse, INTERVIEW_WRITE_HEADERS, InterviewGrid, InterviewSlotView, PreviewInterviewerSchedule
+Cohesion: 0.29
+Nodes (5): Props, AvailabilityResponse, INTERVIEW_WRITE_HEADERS, InterviewGrid, InterviewSlotView
 
 ## Knowledge Gaps
-- **361 isolated node(s):** `roles`, `kinds`, `placeholders`, `DeliveryKind`, `DeliveryResult` (+356 more)
+- **362 isolated node(s):** `roles`, `kinds`, `placeholders`, `DeliveryKind`, `DeliveryResult` (+357 more)
   These have ≤1 connection - possible missing edges or undocumented components.
-- **101 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **104 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `prisma` connect `Build Scripts and Tooling` to `Authentication and Application APIs`?**
-  _High betweenness centrality (0.035) - this node is a cross-community bridge._
-- **Why does `CandidateRole` connect `PeriodSection.tsx` to `ATS Pipeline and Candidate Profiles`, `Authentication and Application APIs`, `AvailabilityPicker.tsx`, `ATS Email Delivery`, `Runtime Package Dependencies`, `Project Portfolio Components`, `CandidateRole`, `rubrics.ts`, `ScoringSection.tsx`, `CandidateInterviewDetails.tsx`, `pinnedForm`, `TrackingSection.tsx`?**
-  _High betweenness centrality (0.018) - this node is a cross-community bridge._
+- **Why does `prisma` connect `Build Scripts and Tooling` to `[id].tsx`?**
+  _High betweenness centrality (0.043) - this node is a cross-community bridge._
+- **Why does `CandidateRole` connect `PeriodSection.tsx` to `ATS Pipeline and Candidate Profiles`, `Authentication and Application APIs`, `AvailabilityPicker.tsx`, `ATS Email Delivery`, `Application Landing Components`, `admin.tsx`, `CandidateRole`, `rubrics.ts`, `ScoringSection.tsx`, `CandidateInterviewDetails.tsx`, `DeliverySection.tsx`, `TrackingSection.tsx`, `pinnedForm`?**
+  _High betweenness centrality (0.020) - this node is a cross-community bridge._
 - **What connects `roles`, `kinds`, `placeholders` to the rest of the system?**
-  _390 weakly-connected nodes found - possible documentation gaps or missing edges._
+  _391 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `ATS Pipeline and Candidate Profiles` be split into smaller, more focused modules?**
   _Cohesion score 0.0824524312896406 - nodes in this community are weakly interconnected._
-- **Should `Authentication and Application APIs` be split into smaller, more focused modules?**
-  _Cohesion score 0.050072568940493466 - nodes in this community are weakly interconnected._
 - **Should `Documented Stack and Branding` be split into smaller, more focused modules?**
   _Cohesion score 0.14285714285714285 - nodes in this community are weakly interconnected._
 - **Should `Build Scripts and Tooling` be split into smaller, more focused modules?**
   _Cohesion score 0.0425531914893617 - nodes in this community are weakly interconnected._
+- **Should `ATS Email Delivery` be split into smaller, more focused modules?**
+  _Cohesion score 0.05844155844155844 - nodes in this community are weakly interconnected._

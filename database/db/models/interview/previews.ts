@@ -319,7 +319,7 @@ export async function savePreview(
       const proposal = asPreview(row);
       const bookings = await createBookings(
         tx,
-        period.id,
+        period,
         proposal.assignments,
         actorId,
         now,

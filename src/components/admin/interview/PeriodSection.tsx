@@ -1,13 +1,13 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { formatInterviewDateTime } from "../../../lib/interview/time";
 import {
-  INTERVIEW_WRITE_HEADERS, type InterviewApiError, type InterviewPeriodView,
+  INTERVIEW_WRITE_HEADERS, MAX_INTERVIEW_BUFFER_MINUTES, type InterviewApiError, type InterviewPeriodView,
   type PeriodResponse, type SavePeriodRequest,
 } from "../../../types/interview";
 
 const emptyDraft = {
   name: "", startDate: "", endDate: "", startTime: "09:00", endTime: "17:00",
-  openDates: "", slotDurationMinutes: "30", softwareDeveloperSlotDurationMinutes: "30",
+  openDates: "", slotDurationMinutes: "30", softwareDeveloperSlotDurationMinutes: "30", bufferTimeMinutes: "0",
 };
 const inputClass = "block w-full rounded border border-gray-300 px-3 py-2 text-sm disabled:bg-gray-100";
 const fieldClass = "space-y-1 text-sm font-medium text-gray-800";
@@ -19,6 +19,7 @@ function draftFor(period: InterviewPeriodView | null) {
     name, startDate, endDate, startTime, endTime, openDates: openDates.join("\n"),
     slotDurationMinutes: String(slotDurationMinutes),
     softwareDeveloperSlotDurationMinutes: String(period.softwareDeveloperSlotDurationMinutes),
+    bufferTimeMinutes: String(period.bufferTimeMinutes),
   };
 }
 
@@ -87,7 +88,7 @@ export default function PeriodSection() {
       });
       const data = await res.json() as PeriodResponse | InterviewApiError;
       if ("error" in data) {
-        setStale(res.status === 409);
+        setStale(res.status === 409 && data.code !== "BUFFER_CONFLICT");
         const details = Object.values(data.fields ?? {}).flat().join(" ");
         throw new Error(details || data.error);
       }
@@ -110,6 +111,7 @@ export default function PeriodSection() {
       ...draft,
       slotDurationMinutes: Number(draft.slotDurationMinutes),
       softwareDeveloperSlotDurationMinutes: Number(draft.softwareDeveloperSlotDurationMinutes),
+      bufferTimeMinutes: Number(draft.bufferTimeMinutes),
       openDates: draft.openDates.split(/[\s,]+/).filter(Boolean),
     };
     void save(period ? { action: "update", periodId: period.id, expectedRevision: period.inputRevision, ...config }
@@ -165,6 +167,13 @@ export default function PeriodSection() {
               <textarea value={draft.openDates} onChange={({ target }) => edit("openDates", target.value)} rows={4} required className={inputClass} />
             </label>
           </fieldset>
+          <label className={fieldClass}>
+            Buffer time in minutes
+            <input type="number" value={draft.bufferTimeMinutes} min={0} max={MAX_INTERVIEW_BUFFER_MINUTES} step={1} onChange={({ target }) => edit("bufferTimeMinutes", target.value)} required disabled={saving} className={inputClass} />
+            <span className="mt-1 block text-sm font-normal text-gray-600">
+              Minimum break between interviews for each interviewer and candidate. Use 0 to allow back-to-back interviews.
+            </span>
+          </label>
           {frozen && <p className="text-sm text-gray-600">The first invitation or availability submission locked the grid. Open a new period to change dates, times, or slot lengths.</p>}
           {period && <p className="text-sm text-gray-600">Candidate access expires {formatInterviewDateTime(period.candidateAccessEndsAt)}.</p>}
           <div className="flex flex-wrap gap-3">

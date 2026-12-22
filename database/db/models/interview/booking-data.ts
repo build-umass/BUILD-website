@@ -6,6 +6,7 @@ import type {
   SchedulingAssignment,
 } from "../../../../src/types/interview";
 import { slotView } from "./period";
+import { findBookingSpacingConflict, type SlotBounds } from "./booking-spacing";
 
 export const participationDetails = {
   productManager: {
@@ -30,20 +31,6 @@ export type BookingWithDetails = Prisma.InterviewBookingGetPayload<{
 type LinkedApplication = BookingWithDetails["participation"];
 type ValidatedAssignment = SchedulingAssignment &
   Pick<InterviewBooking, "personId" | "role">;
-type SlotBounds = { startsAt: Date; endsAt: Date };
-
-function reserveTime(
-  calendar: Map<string, SlotBounds[]>,
-  id: string,
-  slot: SlotBounds,
-) {
-  const reserved = calendar.get(id) ?? [];
-  if (reserved.some(({ startsAt, endsAt }) => startsAt < slot.endsAt && slot.startsAt < endsAt)) {
-    bookingConflict();
-  }
-  reserved.push(slot);
-  calendar.set(id, reserved);
-}
 
 export function linkedApplication(
   participation: Pick<
@@ -110,11 +97,11 @@ export function eligibleApplication(
   };
 }
 
-export function bookingConflict(): never {
+export function bookingConflict(message = "Interview availability or eligibility changed. Review the schedule again."): never {
   throw new InterviewError(
     409,
     "BOOKING_CONFLICT",
-    "Interview availability or eligibility changed. Review the schedule again.",
+    message,
   );
 }
 
@@ -123,7 +110,7 @@ export async function validateAssignments(
   periodId: string,
   assignments: SchedulingAssignment[],
   now: Date,
-  excludeBookingId?: string,
+  { bufferTimeMinutes = 0, excludeBookingId }: { bufferTimeMinutes?: number; excludeBookingId?: string } = {},
 ): Promise<ValidatedAssignment[]> {
   if (!assignments.length) return [];
   const participationIds = Array.from(
@@ -210,6 +197,7 @@ export async function validateAssignments(
     startsAt: slot.startsAt < bounds.startsAt ? slot.startsAt : bounds.startsAt,
     endsAt: slot.endsAt > bounds.endsAt ? slot.endsAt : bounds.endsAt,
   }), futureSlots[0]);
+  const bufferMs = bufferTimeMinutes * 60_000;
   const conflicting = await tx.interviewBooking.findMany({
     where: {
       id: excludeBookingId ? { not: excludeBookingId } : undefined,
@@ -218,7 +206,10 @@ export async function validateAssignments(
       OR: [
         { participationId: { in: participationIds } },
         {
-          slot: { startsAt: { lt: window.endsAt }, endsAt: { gt: window.startsAt } },
+          slot: {
+            startsAt: { lt: new Date(window.endsAt.getTime() + bufferMs) },
+            endsAt: { gt: new Date(window.startsAt.getTime() - bufferMs) },
+          },
           OR: [
             { personId: { in: validated.map(({ personId }) => personId) } },
             { interviewerId: { in: interviewerIds } },
@@ -235,21 +226,14 @@ export async function validateAssignments(
   });
 
   const proposedParticipations = new Set(participationIds);
-  const personSlots = new Map<string, SlotBounds[]>();
-  const interviewerSlots = new Map<string, SlotBounds[]>();
-  for (const booking of conflicting) {
-    if (proposedParticipations.has(booking.participationId)) bookingConflict();
-    reserveTime(personSlots, booking.personId, booking.slot);
-    reserveTime(interviewerSlots, booking.interviewerId, booking.slot);
-  }
-  for (const {
-    personId,
-    interviewerId,
-    slotId,
-  } of validated) {
-    const slot = future.get(slotId)!;
-    reserveTime(personSlots, personId, slot);
-    reserveTime(interviewerSlots, interviewerId, slot);
+  if (conflicting.some(({ participationId }) => proposedParticipations.has(participationId))) bookingConflict();
+  if (findBookingSpacingConflict([
+    ...conflicting,
+    ...validated.map((assignment) => ({ ...assignment, slot: future.get(assignment.slotId)! })),
+  ], bufferMs, now)) {
+    bookingConflict(bufferTimeMinutes
+      ? `This schedule requires a break of at least ${bufferTimeMinutes} minutes between interviews for each candidate and interviewer.`
+      : undefined);
   }
   return validated;
 }

@@ -44,7 +44,7 @@ function compareIds(a: string, b: string): number {
   return a < b ? -1 : 1;
 }
 
-function findOverlappingSlots(slots: SchedulingSnapshot["slots"]): SlotOverlaps {
+function findConflictingSlots(slots: SchedulingSnapshot["slots"], bufferMs: number): SlotOverlaps {
   const intervals = slots.map(({ id, startsAt, endsAt }) => ({
     id, start: Date.parse(startsAt), end: Date.parse(endsAt),
   })).sort((a, b) => a.start - b.start || compareIds(a.id, b.id));
@@ -52,7 +52,7 @@ function findOverlappingSlots(slots: SchedulingSnapshot["slots"]): SlotOverlaps 
   for (const [index, slot] of intervals.entries()) {
     for (let next = index + 1; next < intervals.length; next++) {
       const other = intervals[next];
-      if (other.start >= slot.end) break;
+      if (other.start >= slot.end + bufferMs) break;
       overlapping.get(slot.id)!.push(other.id);
       overlapping.get(other.id)!.push(slot.id);
     }
@@ -79,8 +79,8 @@ function isOccupied(occupancy: Occupancy, id: string, slotId: string, overlappin
   return reserved && overlapping.get(slotId)?.some((other) => reserved.has(other));
 }
 
-function buildGraph(snapshot: SchedulingSnapshot, now: Date) {
-  const overlapping = findOverlappingSlots(snapshot.slots);
+function buildGraph(snapshot: SchedulingSnapshot, now: Date, bufferMs: number) {
+  const overlapping = findConflictingSlots(snapshot.slots, bufferMs);
   const fixedApplications = new Set<string>();
   const occupiedPeople: Occupancy = new Map();
   const occupiedInterviewers: Occupancy = new Map();
@@ -454,15 +454,23 @@ function packByFinishTime(
 
   const calendar = bookingCalendar(conflicts);
   const matching: Matching = Array.from({ length: component.length });
+  const earliestFinish = new Map<string, number>();
+  let windowCapacity = 0;
   // Earlier finishes leave more of the day available for later interviews.
   windowIds.sort((a, b) => windows[a].end - windows[b].end || compareIds(windows[a].interviewerId, windows[b].interviewerId));
   for (const id of windowIds) {
+    // Ignoring candidate availability, earliest-finish packing bounds each interviewer's capacity.
+    const { interviewerId, start, end } = windows[id];
+    if (start >= (earliestFinish.get(interviewerId) ?? -Infinity)) {
+      earliestFinish.set(interviewerId, end);
+      windowCapacity++;
+    }
     const choice = applicationsByWindow.get(id)!.find(({ edge, left }) => !matching[left] && !calendar.findConflict(edge));
     if (!choice) continue;
     matching[choice.left] = choice.edge;
     calendar.reserve(choice.edge, choice.left);
   }
-  return { matching, size: calendar.size(), upperBound };
+  return { matching, size: calendar.size(), upperBound: Math.min(upperBound, windowCapacity) };
 }
 
 function solveComponent(
@@ -665,9 +673,11 @@ export function scheduleInterviews(
     );
   }
 
-  const { graph, options, occupiedPeople, overlapping, conflicts } = buildGraph(snapshot, now);
+  const bufferMs = (snapshot.bufferTimeMinutes ?? 0) * 60_000;
+  const { graph, options, occupiedPeople, overlapping, conflicts } = buildGraph(snapshot, now, bufferMs);
+  // Reserve the break as part of each interval when computing packing bounds.
   const bySlot = new Map(snapshot.slots.map(({ id, startsAt, endsAt }) => [
-    id, { start: Date.parse(startsAt), end: Date.parse(endsAt) },
+    id, { start: Date.parse(startsAt), end: Date.parse(endsAt) + bufferMs },
   ]));
   const windows = options.map(({ slotId, interviewerId }) => ({ ...bySlot.get(slotId)!, interviewerId }));
   const matchedByApplication = new Map<string, MatchEdge>();

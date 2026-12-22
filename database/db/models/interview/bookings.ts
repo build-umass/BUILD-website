@@ -1,4 +1,4 @@
-import { Prisma } from "@prisma/client";
+import { Prisma, type InterviewPeriod } from "@prisma/client";
 import { z } from "zod";
 import { InterviewError } from "../../../../src/server/interview/http";
 import {
@@ -145,12 +145,13 @@ async function recordBooking(
 
 export async function createBookings(
   tx: Prisma.TransactionClient,
-  periodId: string,
+  period: Pick<InterviewPeriod, "id" | "bufferTimeMinutes">,
   proposed: SchedulingAssignment[],
   actorId: string | undefined,
   now: Date,
 ) {
-  const rows = await validateAssignments(tx, periodId, proposed, now);
+  const periodId = period.id;
+  const rows = await validateAssignments(tx, periodId, proposed, now, { bufferTimeMinutes: period.bufferTimeMinutes });
   if (!rows.length) return [];
   const created = await tx.interviewBooking.createManyAndReturn({
     data: rows.map((assignment) => ({ ...assignment, periodId })),
@@ -217,7 +218,7 @@ export async function saveBooking(
         if (request.action === "assign") {
           const [booking] = await createBookings(
             tx,
-            period.id,
+            period,
             [request],
             actorId,
             now,
@@ -282,7 +283,7 @@ export async function saveBooking(
           period.id,
           [{ participationId: current.participationId, interviewerId, slotId }],
           clock(),
-          current.id,
+          { bufferTimeMinutes: period.bufferTimeMinutes, excludeBookingId: current.id },
         );
         change = { interviewerId, slotId };
       }

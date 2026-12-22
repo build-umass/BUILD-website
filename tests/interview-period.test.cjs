@@ -34,6 +34,10 @@ test("period geometry uses inclusive dates and full slots on explicitly open day
   };
   const parsed = savePeriodSchema.parse(request);
   assert.equal(parsed.slotDurationMinutes, 30);
+  assert.equal(savePeriodSchema.parse({ ...request, bufferTimeMinutes: 5 }).bufferTimeMinutes, 5);
+  for (const invalid of [-1, 1.5, "5"]) {
+    assert.equal(savePeriodSchema.safeParse({ ...request, bufferTimeMinutes: invalid }).success, false);
+  }
   const { days } = buildPeriodGeometry(parsed);
   assert.deepEqual(days.map(({ date }) => date), ["2027-01-16", "2027-01-18"]);
   assert.deepEqual(days[0].slots.map(({ startsAt, endsAt }) => [startsAt.toISOString(), endsAt.toISOString()]), [

@@ -144,6 +144,29 @@ test("assignment validation checks slot roles and overlapping intervals for both
   ])), conflict);
 });
 
+test("assignment validation searches both sides of a booking for buffer conflicts", async () => {
+  const proposed = { ...assignment, slotId: "ten" };
+  const run = (start, end, personId, interviewerId) => {
+    const tx = bookingInputs([{
+      participationId: "another-application", personId, interviewerId,
+      slot: { startsAt: new Date(`2027-01-04T${start}Z`), endsAt: new Date(`2027-01-04T${end}Z`) },
+    }]);
+    const findMany = tx.interviewBooking.findMany;
+    tx.interviewBooking.findMany = ({ where }) => {
+      assert.deepEqual(where.OR[1].slot, {
+        startsAt: { lt: new Date("2027-01-04T15:35Z") },
+        endsAt: { gt: new Date("2027-01-04T14:55Z") },
+      });
+      return findMany();
+    };
+    return validateAssignments(tx, "winter", [proposed], time, { bufferTimeMinutes: 5 });
+  };
+  const conflict = { status: 409, code: "BOOKING_CONFLICT" };
+  await assert.rejects(run("14:29", "14:59", "other", "pm-interviewer"), conflict);
+  await assert.rejects(run("15:31", "16:01", "same-person", "other"), conflict);
+  assert.equal((await run("15:35", "16:05", "same-person", "other")).length, 1);
+});
+
 test("preview totals use actual minutes and count overlapping availability once", () => {
   const slot = (id, start, end) => ({
     id, date: "2027-01-04",

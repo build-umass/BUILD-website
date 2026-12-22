@@ -7,7 +7,7 @@ import { slotView } from "./period";
 export async function readSchedulingSnapshot(periodId: string, now = new Date()): Promise<SchedulingSnapshot> {
   return prisma.$transaction(async (tx) => {
     const period = await tx.interviewPeriod.findUnique({
-      where: { id: periodId }, select: { inputRevision: true, isOpen: true },
+      where: { id: periodId }, select: { inputRevision: true, isOpen: true, bufferTimeMinutes: true },
     });
     if (!period) throw new InterviewError(404, "PERIOD_NOT_FOUND", "Interview period not found");
     if (!period.isOpen) throw new InterviewError(409, "PERIOD_CLOSED", "The interview period is closed");
@@ -45,7 +45,7 @@ export async function readSchedulingSnapshot(periodId: string, now = new Date())
       select: { participationId: true, personId: true, interviewerId: true, slotId: true },
     });
     return {
-      periodId, inputRevision: period.inputRevision, slots: slots.map(slotView), fixedBookings,
+      periodId, inputRevision: period.inputRevision, bufferTimeMinutes: period.bufferTimeMinutes, slots: slots.map(slotView), fixedBookings,
       applications: applications.map(({ id, personId, role, selections }) => ({
         participationId: id, personId, role, slotIds: selections.map(({ slotId }) => slotId),
       })),

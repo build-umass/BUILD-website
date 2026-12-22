@@ -427,6 +427,29 @@ test(
         (await request("/api/interview/availability", write)).submittedAt,
       );
     }
+    const { preview: beforeBuffer } = await admin("/api/admin/interview/previews", create);
+    const { period: currentPeriod } = await admin("/api/admin/interview/period");
+    const setBuffer = (bufferTimeMinutes, expectedRevision, status = 200) => {
+      const { name, startDate, endDate, startTime, endTime, openDates, slotDurationMinutes, softwareDeveloperSlotDurationMinutes } = currentPeriod;
+      return admin("/api/admin/interview/period", {
+        method: "POST", status,
+        body: {
+          action: "update", periodId: currentPeriod.id, expectedRevision,
+          name, startDate, endDate, startTime, endTime, openDates,
+          slotDurationMinutes, softwareDeveloperSlotDurationMinutes, bufferTimeMinutes,
+        },
+      });
+    };
+    assert.equal(currentPeriod.geometryFrozen, true);
+    const { period: bufferedPeriod } = await setBuffer(5, currentPeriod.inputRevision);
+    assert.equal(bufferedPeriod.bufferTimeMinutes, 5);
+    assert.equal(bufferedPeriod.gridVersion, currentPeriod.gridVersion);
+    assert.equal(bufferedPeriod.inputRevision, currentPeriod.inputRevision + 1);
+    const stale = await admin("/api/admin/interview/previews", {
+      method: "POST", status: 409,
+      body: { action: "publish", previewId: beforeBuffer.id, inputRevision: beforeBuffer.inputRevision },
+    });
+    assert.equal(stale.code, "STALE_PREVIEW");
     const { preview } = await admin("/api/admin/interview/previews", create);
     assert.equal(preview.scheduledCount, 2);
     assert.deepEqual(preview.calendar.dates, ["2099-01-16"]);
@@ -463,6 +486,11 @@ test(
           return true;
         })()`);
         await click("Interview Settings");
+        assert.equal(await waitFor(`(() => {
+          const label = [...document.querySelectorAll("label")].find(label => label.textContent.includes("Buffer time in minutes"));
+          const input = label?.querySelector("input");
+          return input && !input.disabled && input.value;
+        })()`), "5");
         await click("Schedule");
         await click("Create preview");
         const workload = await waitFor(`(() => {
@@ -502,6 +530,13 @@ test(
     const { result } = await admin("/api/admin/interview/previews", publish);
     assert.equal(result.bookings.length, 2);
     assert.notEqual(result.bookings[0].slot.id, result.bookings[1].slot.id);
+    const [first, second] = result.bookings.map(({ slot }) => slot)
+      .sort((a, b) => a.startsAt.localeCompare(b.startsAt));
+    assert.ok(Date.parse(second.startsAt) - Date.parse(first.endsAt) >= 5 * 60_000);
+    const { period: publishedPeriod } = await admin("/api/admin/interview/period");
+    const blocked = await setBuffer(61, publishedPeriod.inputRevision, 409);
+    assert.equal(blocked.code, "BUFFER_CONFLICT");
+    assert.deepEqual(blocked.bookingIds.sort(), result.bookings.map(({ id }) => id).sort());
     assert.deepEqual(await admin("/api/admin/interview/previews", publish), {
       result,
     });
