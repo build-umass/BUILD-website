@@ -1,5 +1,6 @@
 import type { GetServerSideProps } from "next";
 import Head from "next/head";
+import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/router";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -175,9 +176,18 @@ export default function InterviewPage({ currentWeekStart }: Props) {
       </Head>
       <header className="border-b border-gray-200 bg-white">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6">
-          <h1 className="font-montserrat text-xl font-bold tracking-tight text-build-red-800">
-            BUILD UMass Interview Portal
-          </h1>
+          <div className="flex items-center gap-3">
+            <Image
+              src="/images/logo/admin-logo.svg"
+              alt=""
+              width={36}
+              height={36}
+              unoptimized
+            />
+            <h1 className="font-montserrat text-xl font-bold tracking-tight text-build-red-800">
+              BUILD UMass Interview Portal
+            </h1>
+          </div>
           {session.kind === "signed-in" && (
             <button type="button" className={portalSecondary} onClick={signOut}>
               Sign out

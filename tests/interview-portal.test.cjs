@@ -16,6 +16,8 @@ const {
 const { PortalRequestError, portalRequest } = load(
   "src/components/interview/portal-client.ts",
 );
+const { availabilityRange, availabilityWindows } = load("src/components/interview/availability-calendar.ts");
+const { buildAvailabilityCells, cellsForAvailabilitySlots, slotsForAvailabilityCells } = load("database/db/models/interview/availability-cells.ts");
 
 test("interview week links accept only New York Mondays and preserve the return week", () => {
   assert.equal(portalWeekStart("2027-03-08", "2027-01-11"), "2027-03-08");
@@ -70,6 +72,50 @@ test("a period calendar keeps only supplied dates and shows its hours on empty d
   const layout = layoutCalendarWeek([], { startTime: "09:30", endTime: "11:15" });
   assert.deepEqual(layout.hours.map(({ label }) => label), ["9 AM", "10 AM", "11 AM"]);
   assert.equal(layout.byDate.size, 0);
+});
+
+test("availability drags snap to offered slots across the selected open dates", () => {
+  const dates = ["2027-01-05", "2027-01-07"];
+  const windows = availabilityWindows(dates.flatMap((date) =>
+    [[0, "14:00", "14:30"], [1, "14:30", "15:00"], [2, "15:00", "15:30"]].map(([index, start, end]) => ({
+      id: `${date}-${index}`,
+      date,
+      startsAt: `${date}T${start}:00Z`,
+      endsAt: `${date}T${end}:00Z`,
+    })),
+  ));
+  const start = { day: 0, minute: 9 * 60 + 12 };
+  const end = { day: 1, minute: 9 * 60 + 45 };
+  const included = ["2027-01-05-0", "2027-01-05-1", "2027-01-07-0", "2027-01-07-1"];
+  assert.deepEqual(availabilityRange(dates, windows, start, end).map(({ id }) => id), included);
+  assert.deepEqual(availabilityRange(dates, windows, end, start).map(({ id }) => id), included);
+});
+
+test("one availability grid saves every complete PM and SD slot covered by the selected times", () => {
+  const date = "2027-01-05";
+  const slot = (id, role, start, end) => ({
+    id, role, date, startsAt: `${date}T${start}:00Z`, endsAt: `${date}T${end}:00Z`,
+  });
+  const slots = [
+    slot("pm1", "product_manager", "14:00", "14:30"),
+    slot("sd1", "software_developer", "14:00", "14:45"),
+    slot("pm2", "product_manager", "14:30", "15:00"),
+    slot("sd2", "software_developer", "14:45", "15:30"),
+    slot("pm3", "product_manager", "15:00", "15:30"),
+  ];
+  const cells = buildAvailabilityCells([date], { startTime: "09:00", endTime: "10:30" });
+  assert.equal(cells.length, 6);
+  assert.ok(cells.every(({ startsAt, endsAt }) => Date.parse(endsAt) - Date.parse(startsAt) === 15 * 60_000));
+  const now = new Date(`${date}T13:00:00Z`);
+  const selected = new Set(cells.slice(0, 4).map(({ id }) => id));
+  assert.deepEqual(slotsForAvailabilityCells(slots, selected, now), ["pm1", "sd1", "pm2"]);
+  const booked = cellsForAvailabilitySlots(slots, new Set(["sd1"]));
+  assert.deepEqual(booked, cells.slice(0, 3).map(({ id }) => id));
+  assert.deepEqual(slotsForAvailabilityCells(slots, new Set(booked), now), ["pm1", "sd1"]);
+  assert.deepEqual(slotsForAvailabilityCells(slots, selected, new Date(`${date}T14:01:00Z`)), ["pm2"]);
+  const offQuarter = [slot("pm-offset", "product_manager", "14:07", "14:37")];
+  assert.deepEqual(slotsForAvailabilityCells(offQuarter, new Set(cells.slice(0, 2).map(({ id }) => id)), now), []);
+  assert.deepEqual(slotsForAvailabilityCells(offQuarter, new Set(cells.slice(0, 3).map(({ id }) => id)), now), ["pm-offset"]);
 });
 
 test("New York wall time sets the same position on either side of daylight saving", () => {

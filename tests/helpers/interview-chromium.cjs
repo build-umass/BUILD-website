@@ -114,6 +114,17 @@ async function openChromium(binary) {
     });
     return {
       navigate: (path) => send("Page.navigate", { url: origin + path }),
+      async drag(from, to, input = "mouse") {
+        if (input === "touch") {
+          await send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [from] });
+          await send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [to] });
+          await send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+          return;
+        }
+        await send("Input.dispatchMouseEvent", { type: "mousePressed", button: "left", buttons: 1, clickCount: 1, ...from });
+        await send("Input.dispatchMouseEvent", { type: "mouseMoved", buttons: 1, ...to });
+        await send("Input.dispatchMouseEvent", { type: "mouseReleased", button: "left", clickCount: 1, ...to });
+      },
       async evaluate(expression) {
         const { result, exceptionDetails } = await send("Runtime.evaluate", {
           expression,

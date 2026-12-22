@@ -27,6 +27,31 @@ const startRequest = {
   body: { expectedVersion: 1, confirm: true },
 };
 
+async function waitForAvailability(page, expression) {
+  for (let attempt = 0; attempt < 80; attempt++) {
+    try {
+      const value = await page.evaluate(expression);
+      if (value) return value;
+    } catch (error) {
+      if (!/context|navigat/i.test(error.message)) throw error;
+    }
+    await pause(100);
+  }
+  throw new Error(`Availability UI timed out: ${expression}`);
+}
+
+function availablePoints(page, count) {
+  return waitForAvailability(page, `(() => {
+    const slots = [...document.querySelectorAll('button[data-availability-slot]:enabled')];
+    if (slots.length !== ${count}) return false;
+    slots[0].scrollIntoView({block: 'center'});
+    return slots.map(slot => {
+      const rect = slot.getBoundingClientRect();
+      return { x: Math.round(rect.left + rect.width / 2), y: Math.round(rect.top + rect.height / 2) };
+    });
+  })()`);
+}
+
 test(
   "release HTTP journey preserves role isolation and existing ATS access",
   { skip: !databaseUrl, timeout: 90_000 },
@@ -507,6 +532,59 @@ test(
       candidateApplications: 2,
       interviewers: 2,
     });
+    const savedInBrowser = new Set();
+    if (chromium) {
+      const browser = await openChromium(chromium);
+      try {
+        for (const [request, input] of [[candidates.get(pmRole), "mouse"], [interviewers.get(pmRole), "touch"]]) {
+          const [sessionName, token] = request.sessionCookie("build-interview");
+          const page = await browser.page({ origin, sessionName, token });
+          await page.navigate("/interview");
+          const waitFor = (expression) => waitForAvailability(page, expression);
+          await waitFor("document.querySelector('header img[src*=admin-logo]')?.naturalWidth > 0");
+          if (input === "touch") {
+            await waitFor(`(() => {
+              const edit = [...document.querySelectorAll("button")].find(button => button.textContent === "Edit availability");
+              if (!edit) return false;
+              edit.click();
+              return true;
+            })()`);
+          }
+          const points = await availablePoints(page, 12);
+          const selected = (size) => waitFor(`document.querySelectorAll('button[data-availability-slot][aria-pressed="true"]').length === ${size}`);
+          await page.drag(points[0], points[1], input);
+          await selected(2);
+          await page.drag(points[0], points[1], input);
+          await selected(0);
+          if (input === "mouse") {
+            await page.drag(points[0], points[0], input);
+            await selected(1);
+            await page.evaluate(`[...document.querySelectorAll("button")].find(button => button.textContent === "Save availability").click()`);
+            await waitFor(`document.body.textContent.includes("Your draft is saved.")`);
+            const draft = await request("/api/interview/availability");
+            assert.equal(draft.submittedAt, null);
+            assert.equal(draft.selectedCellIds.length, 1);
+            assert.deepEqual(draft.slotIds, []);
+            await page.evaluate("window.beforeAvailabilityReload = true");
+            await page.navigate("/interview");
+            await waitFor(`!window.beforeAvailabilityReload && document.body.textContent.includes("Your draft is saved.")`);
+            await selected(1);
+            const reloaded = await availablePoints(page, 12);
+            await page.drag(reloaded[1], reloaded[11], input);
+          } else {
+            await page.drag(points[0], points[11], input);
+          }
+          await selected(12);
+          await page.evaluate(`[...document.querySelectorAll("button")].find(button => button.textContent === "Save availability").click()`);
+          await waitFor(`document.body.textContent.includes(${JSON.stringify(input === "mouse" ? "You will receive an interview slot shortly." : "Availability saved.")})`);
+          const saved = await request("/api/interview/availability");
+          assert.equal(saved.slotIds.length, 3);
+          savedInBrowser.add(request);
+        }
+      } finally {
+        await browser.close();
+      }
+    }
     for (const request of [...candidates.values(), ...interviewers.values()]) {
       const current = await request("/api/interview/availability");
       const write = {
@@ -523,9 +601,9 @@ test(
         status: 403,
         headerOrigin: "https://unrelated.example.test",
       });
-      assert.ok(
-        (await request("/api/interview/availability", write)).submittedAt,
-      );
+      if (!savedInBrowser.has(request)) {
+        assert.ok((await request("/api/interview/availability", write)).submittedAt);
+      }
     }
     const { preview: beforeBuffer } = await admin("/api/admin/interview/previews", create);
     const { period: currentPeriod } = await admin("/api/admin/interview/period");
@@ -751,6 +829,42 @@ test(
         ...startRequest,
         status: 401,
       });
+    }
+    if (chromium) {
+      const { period: finished } = await admin("/api/admin/interview/period");
+      await savePeriod({ action: "close", periodId: finished.id, expectedRevision: finished.inputRevision, confirm: true });
+      const mixed = await savePeriod({
+        action: "create", name: "Mixed slot lengths", startDate: "2099-01-19", endDate: "2099-01-19",
+        openDates: ["2099-01-19"], startTime: "09:00", endTime: "10:30",
+        slotDurationMinutes: 30, softwareDeveloperSlotDurationMinutes: 45,
+      });
+      const email = "dual-role-interviewer@example.test";
+      await saveInterviewer({ action: "create", name: "Dual-role interviewer", email, password, periodId: mixed.id, permittedRoles: [pmRole, sdRole] });
+      const request = client();
+      await request("/api/interview/session", { method: "POST", body: { kind: "interviewer", email, password } });
+      const browser = await openChromium(chromium);
+      try {
+        const [sessionName, token] = request.sessionCookie("build-interview");
+        const page = await browser.page({ origin, sessionName, token });
+        await page.navigate("/interview");
+        await waitForAvailability(page, `(() => {
+          const edit = [...document.querySelectorAll("button")].find(button => button.textContent === "Edit availability");
+          if (!edit) return false;
+          edit.click();
+          return true;
+        })()`);
+        const points = await availablePoints(page, 6);
+        assert.equal(await page.evaluate(`document.querySelectorAll('[aria-label="Availability calendar"]').length`), 1);
+        assert.equal(await page.evaluate(`!!document.querySelector('[aria-label="Availability by interview type"]')`), false);
+        await page.drag(points[0], points[3]);
+        await page.evaluate(`[...document.querySelectorAll("button")].find(button => button.textContent === "Save availability").click()`);
+        await waitForAvailability(page, `document.body.textContent.includes("Availability saved.")`);
+        const saved = await request("/api/interview/availability");
+        const roles = saved.slots.filter(({ id }) => saved.slotIds.includes(id)).map(({ role }) => role).sort();
+        assert.deepEqual(roles, [pmRole, pmRole, sdRole]);
+      } finally {
+        await browser.close();
+      }
     }
   },
 );

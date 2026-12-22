@@ -101,7 +101,7 @@ const minutesPerHour = 60;
 const minutesPerDay = 24 * minutesPerHour;
 const minimumCardMinutes = 30;
 
-function wallMinutes(instant: string) {
+export function wallMinutes(instant: string) {
   const [hours, minutes] = wallTimeFormat
     .format(new Date(instant))
     .split(":")
@@ -112,7 +112,7 @@ function wallMinutes(instant: string) {
 export function calendarTimeRange({
   startsAt,
   endsAt,
-}: InterviewCalendarAssignment["slot"]) {
+}: Pick<InterviewCalendarAssignment["slot"], "startsAt" | "endsAt">) {
   const startParts = eventStartFormat.formatToParts(new Date(startsAt));
   const endParts = eventEndFormat.formatToParts(new Date(endsAt));
   const period = (parts: Intl.DateTimeFormatPart[]) =>

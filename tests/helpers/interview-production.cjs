@@ -127,8 +127,8 @@ function client(initialCookie) {
     }
     return html ? response.text() : response.json();
   }
-  request.sessionCookie = () =>
-    [...cookies].find(([name]) => name.endsWith(".session-token"));
+  request.sessionCookie = (suffix = ".session-token") =>
+    [...cookies].find(([name]) => name.endsWith(suffix));
   return request;
 }
 
