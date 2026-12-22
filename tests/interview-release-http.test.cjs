@@ -219,15 +219,48 @@ test(
             }
             await pause(100);
           }
-          throw new Error("Admin CSV export was not available in the browser");
+          throw new Error(`Admin dashboard timed out: ${expression}`);
         }
+        const chooseSection = (section) => waitFor(`(() => {
+          const link = document.querySelector('nav[aria-label="Admin navigation"] a[href="/admin?section=${section}"]');
+          if (!link) return false;
+          link.click();
+          return true;
+        })()`);
+        assert.equal(await waitFor("document.querySelector('main h1')?.textContent"), "Dashboard");
+        await waitFor(`(() => {
+          const cards = [...document.querySelectorAll('[data-slot=card]')];
+          return cards.some(card => card.textContent.includes('Waitlist members${data.waitlist.length}')) &&
+            cards.filter(card => card.textContent.includes('Coming soon')).length === 2;
+        })()`);
+        await waitFor(`(() => {
+          const trigger = document.querySelector('[data-sidebar=trigger]');
+          if (!trigger) return false;
+          trigger.click();
+          return true;
+        })()`);
+        await waitFor('!!document.querySelector(\'[data-collapsible="icon"]\')');
+        await chooseSection("budget");
+        await waitFor("document.querySelector('main h1')?.textContent === 'Budget'");
+        await chooseSection("attendance");
+        await waitFor("document.querySelector('main h1')?.textContent === 'Attendance'");
+        await chooseSection("ats");
+        await waitFor("document.querySelector('[role=tab][aria-selected=true]')?.textContent === 'Pipeline'");
+        await chooseSection("applications");
+        await waitFor("document.querySelector('[role=tab][aria-selected=true]')?.textContent === 'Status'");
         for (const [label, filename, fixtureId] of [
           ["Product Managers", "product-managers.csv", "prior-pm"],
           ["Software Developers", "software-developers.csv", "prior-sd"],
         ]) {
           await waitFor(
-            `[...document.querySelectorAll("button")].find(button => button.textContent.startsWith(${JSON.stringify(label + " (")}))?.click() ?? [...document.querySelectorAll("button")].some(button => button.textContent.trim() === "Export CSV")`,
+            `(() => {
+              const tab = [...document.querySelectorAll("[role=tab]")].find(tab => tab.textContent === ${JSON.stringify(label)});
+              if (!tab) return false;
+              tab.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+              return true;
+            })()`,
           );
+          await waitFor('[...document.querySelectorAll("button")].some(button => button.textContent.trim() === "Export CSV")');
           await page.evaluate(`(() => {
             const create = URL.createObjectURL.bind(URL);
             URL.createObjectURL = (blob) => {
@@ -249,6 +282,30 @@ test(
             new RegExp(fixtureId),
           );
         }
+        const mobile = await browser.page({ origin, token, sessionName, width: 390 });
+        await mobile.navigate("/admin");
+        for (let attempt = 0; attempt < 80; attempt++) {
+          const trigger = await mobile.evaluate('!!document.querySelector("[data-sidebar=trigger]")');
+          if (trigger) break;
+          await pause(100);
+        }
+        await mobile.evaluate('document.querySelector("[data-sidebar=trigger]").click()');
+        const mobileLink = 'nav[aria-label="Admin navigation"] a[href="/admin?section=waitlist"]';
+        for (let attempt = 0; attempt < 80; attempt++) {
+          if (await mobile.evaluate(`!!document.querySelector(${JSON.stringify(mobileLink)})`)) break;
+          await pause(100);
+        }
+        await mobile.evaluate(`document.querySelector(${JSON.stringify(mobileLink)}).click()`);
+        let mobileWaitlist = false;
+        for (let attempt = 0; attempt < 80; attempt++) {
+          mobileWaitlist = await mobile.evaluate(`document.querySelector('main h1')?.textContent === 'Waitlist'
+            && document.querySelector('main table')?.textContent.includes('Synthetic Waitlist')
+            && !document.querySelector('[role=dialog]')
+            && document.documentElement.scrollWidth <= window.innerWidth`);
+          if (mobileWaitlist) break;
+          await pause(100);
+        }
+        assert.equal(mobileWaitlist, true);
       } finally {
         await browser.close();
       }
@@ -485,7 +542,12 @@ test(
           button.click();
           return true;
         })()`);
-        await click("Interview Settings");
+        await waitFor(`(() => {
+          const link = document.querySelector('nav[aria-label="Admin navigation"] a[href="/admin?section=interviews"]');
+          if (!link) return false;
+          link.click();
+          return true;
+        })()`);
         assert.equal(await waitFor(`(() => {
           const label = [...document.querySelectorAll("label")].find(label => label.textContent.includes("Buffer time in minutes"));
           const input = label?.querySelector("input");
