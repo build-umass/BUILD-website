@@ -270,11 +270,14 @@ export interface CandidateInterviewStatus {
   status: "NEEDS_AVAILABILITY" | "AWAITING_BOOKING" | BookingStatus;
   slot: InterviewSlotView | null;
 }
-export interface InterviewerAssignment {
+export interface InterviewCalendarAssignment {
   id: string;
   candidateName: string;
   role: CandidateRole;
   slot: InterviewSlotView;
+  status: BookingStatus | "PROPOSED";
+}
+export interface InterviewerAssignment extends InterviewCalendarAssignment {
   status: BookingStatus;
   version: number;
 }
@@ -358,6 +361,17 @@ export type PreviewRequest =
   | { action: "create"; periodId: string; continueWithMissing: boolean }
   | { action: "discard"; previewId: string }
   | { action: "publish"; previewId: string; inputRevision: number };
+export interface PreviewInterviewerSchedule {
+  interviewerId: string;
+  interviewerName: string;
+  assignments: InterviewCalendarAssignment[];
+  bookedMinutes: number;
+  availableMinutes: number;
+  filledMinutes: number;
+  juniors: number;
+  seniors: number;
+}
+
 export interface PreviewView extends SchedulingResult {
   id: string;
   periodId: string;
@@ -373,6 +387,12 @@ export interface PreviewView extends SchedulingResult {
   unscheduled: (UnscheduledApplication &
     ApplicationRef & { candidateName: string })[];
   distinctPeople: number;
+  calendar?: {
+    dates: string[];
+    startTime: string;
+    endTime: string;
+    interviewers: PreviewInterviewerSchedule[];
+  };
 }
 export interface PublishResult {
   previewId: string;

@@ -1,10 +1,12 @@
 import { Prisma, type InterviewPreview } from "@prisma/client";
 import { z } from "zod";
+import { newYorkDate } from "../../../../src/lib/interview/time";
 import { InterviewError } from "../../../../src/server/interview/http";
 import type {
   PreviewRequest,
   PreviewResponse,
   PreviewView,
+  InterviewCalendarAssignment,
   PublishResult,
 } from "../../../../src/types/interview";
 import { prisma } from "../../prisma";
@@ -14,6 +16,7 @@ import {
   participationDetails,
 } from "./booking-data";
 import { createBookings } from "./bookings";
+import { previewWorkload } from "./preview-workload";
 import { scheduleInterviews } from "./scheduling";
 import { readSchedulingSnapshot } from "./snapshot";
 import { advanceInputRevision, withInterviewPeriod } from "./transactions";
@@ -111,11 +114,16 @@ async function createPreview(
     const participationIds = [
       ...schedule.assignments,
       ...schedule.unscheduled,
+      ...snapshot.fixedBookings,
     ].map(({ participationId }) => participationId);
     const interviewerIds = Array.from(
-      new Set(schedule.assignments.map(({ interviewerId }) => interviewerId)),
+      new Set(
+        [...snapshot.interviewers, ...snapshot.fixedBookings].map(
+          ({ interviewerId }) => interviewerId,
+        ),
+      ),
     );
-    const [participants, interviewers] = await Promise.all([
+    const [participants, interviewers, fixedBookings] = await Promise.all([
       tx.interviewParticipation.findMany({
         where: { periodId: period.id, id: { in: participationIds } },
         include: participationDetails,
@@ -123,6 +131,17 @@ async function createPreview(
       tx.interviewer.findMany({
         where: { id: { in: interviewerIds } },
         select: { id: true, name: true },
+        orderBy: [{ name: "asc" }, { id: "asc" }],
+      }),
+      tx.interviewBooking.findMany({
+        where: { periodId: period.id, status: { not: "CANCELLED" } },
+        select: {
+          id: true,
+          participationId: true,
+          interviewerId: true,
+          slotId: true,
+          status: true,
+        },
       }),
     ]);
     const people = new Map(
@@ -131,31 +150,101 @@ async function createPreview(
         return [
           entry.id,
           {
-            role: entry.role,
-            applicationId: application.id,
-            candidateName: application.fullName,
+            display: {
+              role: entry.role,
+              applicationId: application.id,
+              candidateName: application.fullName,
+            },
+            graduatingYear: application.graduatingYear,
           },
         ];
       }),
     );
     const names = new Map(interviewers.map(({ id, name }) => [id, name]));
     const slots = new Map(snapshot.slots.map((slot) => [slot.id, slot]));
+    const assignments = schedule.assignments.map((assignment) => {
+      const application = people.get(assignment.participationId);
+      const interviewerName = names.get(assignment.interviewerId);
+      const slot = slots.get(assignment.slotId);
+      if (!application || !interviewerName || !slot) stalePreview();
+      return { ...assignment, ...application.display, interviewerName, slot };
+    });
+    const calendarByInterviewer = new Map<
+      string,
+      { assignment: InterviewCalendarAssignment; graduatingYear: number }[]
+    >();
+    for (const booking of [
+      ...fixedBookings,
+      ...assignments.map((assignment) => ({
+        ...assignment,
+        id: `proposal-${assignment.participationId}`,
+        status: "PROPOSED" as const,
+      })),
+    ]) {
+      const person = people.get(booking.participationId);
+      const slot = slots.get(booking.slotId);
+      if (!person || !slot) stalePreview();
+      const interviews = calendarByInterviewer.get(booking.interviewerId) ?? [];
+      const { role, candidateName } = person.display;
+      interviews.push({
+        assignment: {
+          id: booking.id,
+          status: booking.status,
+          slot,
+          role,
+          candidateName,
+        },
+        graduatingYear: person.graduatingYear,
+      });
+      calendarByInterviewer.set(booking.interviewerId, interviews);
+    }
+    const currentYear = Number(newYorkDate(now).slice(0, 4));
+    const availabilityByInterviewer = new Map(
+      snapshot.interviewers.map((entry) => [entry.interviewerId, entry]),
+    );
+    const proposedPeople = new Set(
+      [...schedule.assignments, ...schedule.unscheduled].map(
+        ({ participationId }) => participationId,
+      ),
+    );
     const draft: PreviewDraft = {
       ...schedule,
-      assignments: schedule.assignments.map((assignment) => {
-        const application = people.get(assignment.participationId);
-        const interviewerName = names.get(assignment.interviewerId);
-        const slot = slots.get(assignment.slotId);
-        if (!application || !interviewerName || !slot) stalePreview();
-        return { ...assignment, ...application, interviewerName, slot };
-      }),
+      assignments,
       unscheduled: schedule.unscheduled.map((entry) => {
         const application = people.get(entry.participationId);
         if (!application) stalePreview();
-        return { ...entry, ...application };
+        return { ...entry, ...application.display };
       }),
-      distinctPeople: new Set(participants.map(({ personId }) => personId))
-        .size,
+      distinctPeople: new Set(
+        participants
+          .filter(({ id }) => proposedPeople.has(id))
+          .map(({ personId }) => personId),
+      ).size,
+      calendar: {
+        dates: [...new Set(snapshot.slots.map(({ date }) => date))].sort(),
+        startTime: period.startTime,
+        endTime: period.endTime,
+        interviewers: interviewers.map(({ id, name }) => {
+          const roster = availabilityByInterviewer.get(id);
+          const availability =
+            roster?.slotIds.flatMap((slotId) => {
+              const slot = slots.get(slotId);
+              return slot &&
+                (!slot.role || roster.permittedRoles.includes(slot.role))
+                ? [slot]
+                : [];
+            }) ?? [];
+          return {
+            interviewerId: id,
+            interviewerName: name,
+            ...previewWorkload(
+              availability,
+              calendarByInterviewer.get(id) ?? [],
+              currentYear,
+            ),
+          };
+        }),
+      },
     };
     const row = await tx.interviewPreview.create({
       data: {

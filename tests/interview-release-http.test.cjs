@@ -429,6 +429,64 @@ test(
     }
     const { preview } = await admin("/api/admin/interview/previews", create);
     assert.equal(preview.scheduledCount, 2);
+    assert.deepEqual(preview.calendar.dates, ["2099-01-16"]);
+    assert.deepEqual(preview.calendar.interviewers.map((entry) => [
+      entry.interviewerName, entry.assignments.length, entry.bookedMinutes, entry.availableMinutes, entry.filledMinutes,
+    ]), [
+      ["pm interviewer", 1, 60, 180, 60],
+      ["sd interviewer", 1, 60, 180, 60],
+    ]);
+    if (chromium) {
+      const browser = await openChromium(chromium);
+      try {
+        const [sessionName, token] = admin.sessionCookie();
+        const page = await browser.page({ origin, token, sessionName });
+        await page.navigate("/admin");
+        async function waitFor(expression) {
+          for (let attempt = 0; attempt < 80; attempt++) {
+            try {
+              const value = await page.evaluate(expression);
+              if (value) return value;
+            } catch (error) {
+              if (!/context|navigat/i.test(error.message)) throw error;
+            }
+            await pause(100);
+          }
+          throw new Error(`Interview preview UI timed out: ${expression}`);
+        }
+        const click = (label) => waitFor(`(() => {
+          const button = [...document.querySelectorAll("button")].find(
+            button => button.textContent.trim() === ${JSON.stringify(label)} && !button.disabled
+          );
+          if (!button) return false;
+          button.click();
+          return true;
+        })()`);
+        await click("Interview Settings");
+        await click("Schedule");
+        await click("Create preview");
+        const workload = await waitFor(`(() => {
+          const row = document.querySelector('[aria-label="Interviewer workload"] tbody tr');
+          return row && [...row.cells].slice(0, 4).map(cell => cell.textContent);
+        })()`);
+        assert.deepEqual(workload, ["pm interviewer", "1", "1", "33%"]);
+        await click("Per interviewer");
+        const days = await waitFor(`(() => {
+          const calendar = document.querySelector('[aria-label="pm interviewer’s interview calendar"]');
+          return calendar && [...calendar.querySelectorAll("section")].map(day => day.getAttribute("aria-label"));
+        })()`);
+        assert.deepEqual(days, ["Fri, Jan 16"]);
+        await page.evaluate(`(() => {
+          const select = document.querySelector('[aria-label="Draft interview schedule"] select');
+          select.selectedIndex = 1;
+          select.dispatchEvent(new Event("change", { bubbles: true }));
+        })()`);
+        await waitFor(`!!document.querySelector('[aria-label="sd interviewer’s interview calendar"]')`);
+        await click("Discard preview");
+      } finally {
+        await browser.close();
+      }
+    }
     assert.equal(
       (await candidates.get(pmRole)("/api/interview/me")).status,
       "AWAITING_BOOKING",

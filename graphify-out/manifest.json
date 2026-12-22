@@ -765,8 +765,8 @@
     "semantic_hash": ""
   },
   "src/types/interview.ts": {
-    "mtime": 1797741516.9647655,
-    "ast_hash": "c6611c0b1c41aebab4cce0370dd31e56",
+    "mtime": 1797959001.0488005,
+    "ast_hash": "d773537e1cb1fe40352e62307c06747f",
     "semantic_hash": ""
   },
   "tests/fixtures/interview-contract.json": {
@@ -795,8 +795,8 @@
     "semantic_hash": ""
   },
   "database/db/models/interview/booking-data.ts": {
-    "mtime": 1797741707.4926593,
-    "ast_hash": "fbc903b40d03e8e452edb469bbf8d001",
+    "mtime": 1797959001.0706842,
+    "ast_hash": "23543feba14240f67dd974493bac16a8",
     "semantic_hash": ""
   },
   "database/db/models/interview/bookings.ts": {
@@ -820,8 +820,8 @@
     "semantic_hash": ""
   },
   "database/db/models/interview/previews.ts": {
-    "mtime": 1797709256.4969954,
-    "ast_hash": "1cd3fb2daa543d23579d445961293315",
+    "mtime": 1797959142.6032565,
+    "ast_hash": "c0531c39a8754b87474f2129928cf4b2",
     "semantic_hash": ""
   },
   "database/db/models/interview/rubrics.ts": {
@@ -840,8 +840,8 @@
     "semantic_hash": ""
   },
   "src/components/admin/interview/ScheduleSection.tsx": {
-    "mtime": 1797741601.5305762,
-    "ast_hash": "1fe4f3f112f273841a14a9f3e9f75ad7",
+    "mtime": 1797959093.700434,
+    "ast_hash": "eba6fa1e41a2a9d92d607a2efa368dc4",
     "semantic_hash": ""
   },
   "src/components/admin/interview/ScoringSection.tsx": {
@@ -865,8 +865,8 @@
     "semantic_hash": ""
   },
   "src/components/interview/PortalSchedule.tsx": {
-    "mtime": 1797740389.4197316,
-    "ast_hash": "b3f4150683998c918f24c8e7530d0cc1",
+    "mtime": 1797959133.418778,
+    "ast_hash": "e0a405e2c88c6ee9d047c90cc626aefa",
     "semantic_hash": ""
   },
   "src/components/interview/PortalSignIn.tsx": {
@@ -875,8 +875,8 @@
     "semantic_hash": ""
   },
   "src/components/interview/portal-calendar.ts": {
-    "mtime": 1797740526.0400825,
-    "ast_hash": "9a1c38abdfd6967a48a222ac6fe65e2d",
+    "mtime": 1797959142.5713415,
+    "ast_hash": "ad2fc4ab1b57eff195a8bce56c68513f",
     "semantic_hash": ""
   },
   "src/components/interview/portal-client.ts": {
@@ -967,6 +967,21 @@
   "database/db/schemas/migrations/20261220000000_interview_slot_durations_by_role/migration.sql": {
     "mtime": 1797741796.7512949,
     "ast_hash": "765cf6a2cc30e216a9525bd90b7a1394",
+    "semantic_hash": ""
+  },
+  "database/db/models/interview/preview-workload.ts": {
+    "mtime": 1797959133.4458935,
+    "ast_hash": "c4d85ca5a03c134903ac624c50c22ee8",
+    "semantic_hash": ""
+  },
+  "src/components/admin/interview/PreviewSchedule.tsx": {
+    "mtime": 1797959133.4329784,
+    "ast_hash": "4fb4ff35f7a20d9f80afc81bf96e4eee",
+    "semantic_hash": ""
+  },
+  "src/components/interview/InterviewCalendar.tsx": {
+    "mtime": 1797959133.404253,
+    "ast_hash": "6b0fcfea304c7c42dc0759eb8bfff999",
     "semantic_hash": ""
   }
 }

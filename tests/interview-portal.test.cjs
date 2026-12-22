@@ -4,6 +4,7 @@ const { load } = require("./helpers/interview-db.cjs");
 const fixture = require("./fixtures/interview-contract.json");
 
 const {
+  calendarDays,
   calendarTimeRange,
   layoutCalendarWeek,
   portalWeekStart,
@@ -60,6 +61,14 @@ test("the week retains its hourly grid without appointments", () => {
       "5 PM",
     ],
   );
+  assert.equal(layout.byDate.size, 0);
+});
+
+test("a period calendar keeps only supplied dates and shows its hours on empty days", () => {
+  const dates = ["2027-01-05", "2027-01-07"];
+  assert.deepEqual(calendarDays(dates).map(({ date }) => date), dates);
+  const layout = layoutCalendarWeek([], { startTime: "09:30", endTime: "11:15" });
+  assert.deepEqual(layout.hours.map(({ label }) => label), ["9 AM", "10 AM", "11 AM"]);
   assert.equal(layout.byDate.size, 0);
 });
 

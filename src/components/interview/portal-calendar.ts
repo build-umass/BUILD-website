@@ -5,7 +5,7 @@ import {
 } from "../../lib/interview/time";
 import {
   INTERVIEW_TIME_ZONE,
-  type InterviewerAssignment,
+  type InterviewCalendarAssignment,
 } from "../../types/interview";
 
 const weekdayFormat = new Intl.DateTimeFormat("en-US", {
@@ -81,8 +81,13 @@ export function weekLabel(weekStart: string, weekEnd: string) {
 }
 
 export function weekDays(weekStart: string) {
-  return Array.from({ length: 7 }, (_, index) => {
-    const date = addCalendarDays(weekStart, index);
+  return calendarDays(
+    Array.from({ length: 7 }, (_, index) => addCalendarDays(weekStart, index)),
+  );
+}
+
+export function calendarDays(dates: readonly string[]) {
+  return dates.map((date) => {
     const noon = parseNewYorkDateTime(date, "12:00");
     return {
       date,
@@ -107,7 +112,7 @@ function wallMinutes(instant: string) {
 export function calendarTimeRange({
   startsAt,
   endsAt,
-}: InterviewerAssignment["slot"]) {
+}: InterviewCalendarAssignment["slot"]) {
   const startParts = eventStartFormat.formatToParts(new Date(startsAt));
   const endParts = eventEndFormat.formatToParts(new Date(endsAt));
   const period = (parts: Intl.DateTimeFormatPart[]) =>
@@ -125,7 +130,7 @@ export function calendarTimeRange({
 }
 
 interface CalendarEntry {
-  assignment: InterviewerAssignment;
+  assignment: InterviewCalendarAssignment;
   start: number;
   end: number;
 }
@@ -159,10 +164,17 @@ function placeDay(entries: CalendarEntry[]): CalendarPlacement[] {
 }
 
 export function layoutCalendarWeek(
-  assignments: readonly InterviewerAssignment[],
+  assignments: readonly InterviewCalendarAssignment[],
+  periodHours?: { startTime: string; endTime: string },
 ) {
-  let firstHour = 8;
-  let lastHour = 18;
+  const hoursFromClock = (time: string) =>
+    Number(time.slice(0, 2)) + Number(time.slice(3)) / minutesPerHour;
+  let firstHour = periodHours
+    ? Math.floor(hoursFromClock(periodHours.startTime))
+    : 8;
+  let lastHour = periodHours
+    ? Math.ceil(hoursFromClock(periodHours.endTime))
+    : 18;
   const entriesByDate = new Map<string, CalendarEntry[]>();
 
   for (const assignment of assignments) {
