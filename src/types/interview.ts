@@ -191,18 +191,24 @@ export interface InvitationDeliveryResponse {
 }
 
 export interface AvailabilityResponse extends InterviewGrid {
+  cells: InterviewSlotView[];
+  selectedCellIds: string[];
+  requiredCellIds: string[];
   slotIds: string[];
   availabilityVersion: number;
   submittedAt: string | null;
   editable: boolean;
   requiredSlotIds: string[];
 }
-export interface SaveAvailabilityRequest {
+interface AvailabilityRevision {
   periodId: string;
   gridVersion: number;
   availabilityVersion: number;
-  slotIds: string[];
 }
+export type SaveAvailabilityRequest = AvailabilityRevision & (
+  | { cellIds: string[] }
+  | { slotIds: string[] }
+);
 export interface CandidateTrackingRow extends ApplicationRef {
   fullName: string;
   invitationStatus: DeliveryStatus | "NOT_INVITED";

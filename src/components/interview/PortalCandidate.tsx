@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { cn } from "@/lib/utils";
 import { formatInterviewDateTime } from "../../lib/interview/time";
 import { ROLE_LABELS } from "../../types/ats";
 import type {
@@ -112,7 +113,10 @@ export default function PortalCandidate({
 
   return (
     <section
-      className="mx-auto max-w-2xl space-y-5 rounded-xl border border-gray-200 bg-white p-5 sm:p-8"
+      className={cn(
+        "mx-auto min-w-0 space-y-5 rounded-xl border border-gray-200 bg-white p-5 sm:p-8",
+        status === "NEEDS_AVAILABILITY" ? "max-w-5xl" : "max-w-2xl",
+      )}
       aria-labelledby="application-label"
     >
       <h2 id="application-label" className="font-montserrat text-xl font-bold">

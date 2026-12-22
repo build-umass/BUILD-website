@@ -303,6 +303,7 @@ model InterviewParticipation {
   juniorEligible        Boolean       @default(false)
   autoSchedulingBlocked Boolean       @default(false)
   availabilityVersion   Int           @default(0)
+  availabilityCellIds   String[]      @default([])
   submittedAt           DateTime?     @db.Timestamptz(3)
 
   person            InterviewPerson               @relation(fields: [periodId, personId], references: [periodId, id], onDelete: Restrict)
@@ -366,6 +367,7 @@ model InterviewRoster {
   periodId            String
   interviewerId       String
   availabilityVersion Int                             @default(0)
+  availabilityCellIds String[]                        @default([])
   submittedAt         DateTime?                       @db.Timestamptz(3)
   removedAt           DateTime?                       @db.Timestamptz(3)
   period              InterviewPeriod                 @relation(fields: [periodId], references: [id], onDelete: Restrict)
