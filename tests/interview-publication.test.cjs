@@ -9,6 +9,7 @@ const { saveBookingSchema } = load("database/db/models/interview/bookings.ts");
 const { previewRequestSchema } = load(
   "database/db/models/interview/previews.ts",
 );
+const { previewWorkload } = load("database/db/models/interview/preview-workload.ts");
 const calendar = load("database/db/models/interview/portal-schedule.ts");
 const prismaModel = load("database/db/prisma.ts");
 const sessions = load("database/db/models/interview/sessions.ts");
@@ -141,6 +142,28 @@ test("assignment validation checks slot roles and overlapping intervals for both
   await assert.rejects(run([assignment], bookingInputs([
     { ...sd, interviewerId: assignment.interviewerId, personId: "different-person", slot: slots[3] },
   ])), conflict);
+});
+
+test("preview totals use actual minutes and count overlapping availability once", () => {
+  const slot = (id, start, end) => ({
+    id, date: "2027-01-04",
+    startsAt: `2027-01-04T${start}:00Z`, endsAt: `2027-01-04T${end}:00Z`,
+  });
+  const interview = (time, graduatingYear, status = "PROPOSED") => ({
+    graduatingYear,
+    assignment: { id: time.id, candidateName: time.id, slot: time, status, role: "product_manager" },
+  });
+  const pm = slot("pm", "14:00", "14:30");
+  const later = slot("later", "15:00", "15:30");
+  const interviews = [interview(later, 2029, "SCHEDULED"), interview(pm, 2028)];
+  assert.deepEqual(previewWorkload([pm, slot("sd", "14:00", "14:45")], interviews, 2027), {
+    assignments: [interviews[1].assignment, interviews[0].assignment],
+    bookedMinutes: 60,
+    availableMinutes: 45,
+    filledMinutes: 30,
+    juniors: 1,
+    seniors: 1,
+  });
 });
 
 test("scheduling mutation schemas require confirmation and reject client-supplied preview assignments", () => {

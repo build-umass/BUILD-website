@@ -21,6 +21,7 @@ import {
   type SaveBookingRequest,
   type UnscheduledReason,
 } from "../../../types/interview";
+import PreviewSchedule from "./PreviewSchedule";
 
 const statusLabels: Record<BookingStatus, string> = {
   SCHEDULED: "Scheduled",
@@ -350,7 +351,8 @@ function PreviewDetails({
           published.
         </p>
       )}
-      {preview.assignments.length > 0 && (
+      {preview.calendar && <PreviewSchedule key={preview.id} calendar={preview.calendar} />}
+      {!preview.calendar && preview.assignments.length > 0 && (
         <ul className="divide-y text-sm">
           {preview.assignments.map((assignment) => (
             <li key={assignment.participationId} className="py-2">

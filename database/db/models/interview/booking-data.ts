@@ -9,10 +9,10 @@ import { slotView } from "./period";
 
 export const participationDetails = {
   productManager: {
-    select: { id: true, fullName: true, email: true, stage: true },
+    select: { id: true, fullName: true, email: true, stage: true, graduatingYear: true },
   },
   softwareDeveloper: {
-    select: { id: true, fullName: true, email: true, stage: true },
+    select: { id: true, fullName: true, email: true, stage: true, graduatingYear: true },
   },
 } satisfies Prisma.InterviewParticipationInclude;
 
