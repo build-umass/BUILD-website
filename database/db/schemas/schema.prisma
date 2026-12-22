@@ -232,6 +232,7 @@ model InterviewPeriod {
   startTime             String
   endTime               String
   slotDurationMinutes   Int      @default(30)
+  bufferTimeMinutes     Int      @default(0)
   softwareDeveloperSlotDurationMinutes Int?
   candidateAccessEndsAt DateTime @db.Timestamptz(3)
   geometryFrozenAt      DateTime? @db.Timestamptz(3)

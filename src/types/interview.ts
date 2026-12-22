@@ -5,6 +5,7 @@ export const INTERVIEW_ROLES = [
   "software_developer",
 ] as const;
 export const INTERVIEW_TIME_ZONE = "America/New_York";
+export const MAX_INTERVIEW_BUFFER_MINUTES = 2_147_483_647;
 export const INTERVIEW_WRITE_HEADERS = { "X-Interview-Request": "1" } as const;
 
 export const BOOKING_STATUSES = [
@@ -55,9 +56,11 @@ export interface PeriodConfig {
   startTime: string;
   endTime: string;
   slotDurationMinutes: number;
+  bufferTimeMinutes?: number;
   softwareDeveloperSlotDurationMinutes?: number;
 }
 export interface InterviewPeriodView extends PeriodConfig {
+  bufferTimeMinutes: number;
   softwareDeveloperSlotDurationMinutes: number;
   id: string;
   isOpen: boolean;
@@ -239,6 +242,7 @@ export interface SchedulingAssignment {
 export interface SchedulingSnapshot {
   periodId: string;
   inputRevision: number;
+  bufferTimeMinutes?: number;
   slots: readonly InterviewSlotView[];
   applications: readonly SchedulingApplication[];
   interviewers: readonly SchedulingInterviewer[];

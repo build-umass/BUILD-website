@@ -237,8 +237,10 @@ test("solves independent components without a cross-product of search states", (
   assert.equal(result.assignments.length, 6);
 });
 
-function overlaps(first, second) {
-  return first.startsAt < second.endsAt && second.startsAt < first.endsAt;
+function overlaps(first, second, bufferTimeMinutes = 0) {
+  const bufferMs = bufferTimeMinutes * 60_000;
+  return Date.parse(first.startsAt) < Date.parse(second.endsAt) + bufferMs &&
+    Date.parse(second.startsAt) < Date.parse(first.endsAt) + bufferMs;
 }
 
 function checkFeasibility(input, result) {
@@ -256,7 +258,7 @@ function checkFeasibility(input, result) {
     const slot = bySlot.get(slotId);
     for (const other of booked) {
       if (other.personId === personId || other.interviewerId === interviewerId)
-        assert.equal(overlaps(slot, other.slot), false);
+        assert.equal(overlaps(slot, other.slot, input.bufferTimeMinutes), false);
     }
     booked.push({ slot, personId, interviewerId });
   }
@@ -316,7 +318,7 @@ function exhaustiveMaximum(input) {
         if (
           used.some(
             (booking) =>
-              overlaps(bySlot.get(booking.slotId), slot) &&
+              overlaps(bySlot.get(booking.slotId), slot, input.bufferTimeMinutes) &&
               (booking.personId === app.personId ||
                 booking.interviewerId === iv.interviewerId),
           )
@@ -360,6 +362,7 @@ test("matches an exhaustive oracle on 1,000 generated calendars and is input-ord
       ),
     );
     input.slots = windows;
+    input.bufferTimeMinutes = i % 3 === 0 ? 5 : 0;
     if (i % 4 === 0 && input.applications.length && input.interviewers.length) {
       const { participationId, personId, role } = input.applications[0];
       input.fixedBookings.push({
@@ -396,6 +399,52 @@ test("matches an exhaustive oracle on 1,000 generated calendars and is input-ord
     };
     assert.deepEqual(scheduleInterviews(reordered, { now }), result);
   }
+});
+
+test("a one-minute gap conflicts and an exact five-minute gap is valid", () => {
+  const window = (id, start, end) => ({
+    id, date: "2027-01-16",
+    startsAt: `2027-01-16T${start}:00Z`, endsAt: `2027-01-16T${end}:00Z`,
+  });
+  const input = snapshot(
+    [application("alex", "alex", PM, "first"), application("sam", "sam", PM, "close", "spaced")],
+    [interviewer("pm", [PM], "first", "close", "spaced")],
+  );
+  input.slots = [
+    window("first", "14:00", "14:30"),
+    window("close", "14:31", "15:01"),
+    window("spaced", "14:35", "15:05"),
+  ];
+  assert.equal(scheduleInterviews(input, { now }).assignments[1].slotId, "close");
+  input.bufferTimeMinutes = 5;
+  const result = scheduleInterviews(input, { now });
+  checkFeasibility(input, result);
+  assert.deepEqual(result.assignments, [assignment("alex", "pm", "first"), assignment("sam", "pm", "spaced")]);
+
+  input.fixedBookings = [{ ...assignment("alex", "pm", "first"), personId: "alex" }];
+  input.applications[1] = application("alex-sd", "alex", SD, "close", "spaced");
+  input.interviewers.push(interviewer("sd", [SD], "close", "spaced"));
+  assert.deepEqual(scheduleInterviews(input, { now }).assignments, [assignment("alex-sd", "sd", "spaced")]);
+});
+
+test("a positive buffer still lets the solver prove capacity on a packed calendar", () => {
+  const windows = Array.from({ length: 24 }, (_, index) => ({
+    id: `half-hour-${index}`, date: "2027-01-17",
+    startsAt: new Date(Date.UTC(2027, 0, 17, 12, index * 30)).toISOString(),
+    endsAt: new Date(Date.UTC(2027, 0, 17, 12, (index + 1) * 30)).toISOString(),
+  }));
+  const ids = windows.map(({ id }) => id);
+  const input = {
+    ...snapshot(
+      Array.from({ length: 20 }, (_, index) => application(`candidate-${index}`, `person-${index}`, PM, ...ids)),
+      [interviewer("pm", [PM], ...ids)],
+    ),
+    slots: windows, bufferTimeMinutes: 5,
+  };
+  const result = scheduleInterviews(input, { now, maxStates: 1 });
+  assert.equal(result.complete, true);
+  assert.equal(result.scheduledCount, 12);
+  checkFeasibility(input, result);
 });
 
 function mixedWindows(dayMinutes) {
