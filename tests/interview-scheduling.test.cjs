@@ -42,6 +42,70 @@ for (const { name, input, assignments, unscheduled = [] } of planCases) {
   });
 }
 
+test("splits two candidates between two interviewers with shared availability", () => {
+  const input = snapshot(
+    [
+      application("alex", "alex", PM, "9", "10"),
+      application("sam", "sam", PM, "9", "10"),
+    ],
+    [interviewer("a", [PM], "9", "10"), interviewer("b", [PM], "9", "10")],
+  );
+  const result = scheduleInterviews(input, { now });
+  checkFeasibility(input, result);
+  assert.equal(result.complete, true);
+  assert.deepEqual(result.assignments.map(({ interviewerId }) => interviewerId).sort(), ["a", "b"]);
+});
+
+test("balances independent slots together and counts fixed bookings toward workload", () => {
+  const input = snapshot(
+    [
+      application("alex", "alex", PM, "9"),
+      application("sam", "sam", PM, "10"),
+    ],
+    [interviewer("a", [PM], "9", "10", "11"), interviewer("b", [PM], "9", "10")],
+  );
+  const result = scheduleInterviews(input, { now });
+  assert.deepEqual(result.assignments.map(({ interviewerId }) => interviewerId).sort(), ["a", "b"]);
+
+  input.fixedBookings.push({ ...assignment("fixed", "a", "11"), personId: "fixed" });
+  input.applications.pop();
+  const withFixedBooking = scheduleInterviews(input, { now });
+  checkFeasibility(input, withFixedBooking);
+  assert.deepEqual(withFixedBooking.assignments, [assignment("alex", "b", "9")]);
+});
+
+test("can balance through an occupied interviewer without dropping a candidate", () => {
+  const input = snapshot(
+    [
+      application("alex", "alex", PM, "9"),
+      application("blair", "blair", PM, "10"),
+      application("sam", "sam", SD, "9"),
+    ],
+    [
+      interviewer("a", [PM], "9", "10"),
+      interviewer("b", [PM, SD], "9"),
+      interviewer("c", [SD], "9"),
+    ],
+  );
+  const result = scheduleInterviews(input, { now, maxStates: 2 });
+  checkFeasibility(input, result);
+  assert.equal(result.complete, true);
+  assert.deepEqual(result.assignments, [
+    assignment("alex", "b", "9"),
+    assignment("blair", "a", "10"),
+    assignment("sam", "c", "9"),
+  ]);
+
+  input.interviewers[2].slotIds = ["10"];
+  const noAlternate = scheduleInterviews(input, { now });
+  checkFeasibility(input, noAlternate);
+  assert.deepEqual(noAlternate.assignments, [
+    assignment("alex", "a", "9"),
+    assignment("blair", "a", "10"),
+    assignment("sam", "b", "9"),
+  ]);
+});
+
 test("keeps fixed bookings and distinguishes all unscheduled reasons", () => {
   const input = snapshot(
     [
@@ -392,4 +456,7 @@ test("dense synthetic dual-role fixture with 60 interviewers reaches the optimum
   checkFeasibility(input, result);
   assert.equal(result.complete, true);
   assert.equal(result.assignments.length, 240);
+  for (const { interviewerId } of input.interviewers) {
+    assert.equal(result.assignments.filter((booking) => booking.interviewerId === interviewerId).length, 4);
+  }
 });
