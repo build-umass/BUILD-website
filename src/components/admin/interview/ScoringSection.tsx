@@ -1,3 +1,8 @@
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
+import { AdminSelect } from "@/components/admin/AdminSelect";
 import { useEffect, useState, type FormEvent } from "react";
 import { rubricMaximum } from "../../../lib/interview/rubric";
 import { ROLE_LABELS, type CandidateRole } from "../../../types/ats";
@@ -13,7 +18,7 @@ import {
 } from "../../../types/interview";
 
 const editorInput =
-  "block w-full rounded-lg border border-gray-300 bg-white px-2.5 py-2 text-sm text-gray-950";
+  "block w-full rounded-lg border border-gray-300 bg-card px-2.5 py-2 text-sm text-gray-950";
 const action =
   "rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium disabled:opacity-50";
 type Section = RubricDefinition["sections"][number];
@@ -70,7 +75,9 @@ function OrderControls({
 }) {
   return (
     <>
-      <button
+      <Button
+        variant="outline"
+        size="sm"
         type="button"
         className={action}
         aria-label={`Move ${label} up`}
@@ -78,8 +85,10 @@ function OrderControls({
         onClick={() => onMove(-1)}
       >
         ↑
-      </button>
-      <button
+      </Button>
+      <Button
+        variant="outline"
+        size="sm"
         type="button"
         className={action}
         aria-label={`Move ${label} down`}
@@ -87,7 +96,7 @@ function OrderControls({
         onClick={() => onMove(1)}
       >
         ↓
-      </button>
+      </Button>
     </>
   );
 }
@@ -102,9 +111,9 @@ function FieldSettings({
   if (field.kind === "points") {
     return (
       <div className="grid max-w-xs grid-cols-2 gap-3">
-        <label className="space-y-1 text-sm">
+        <Label className="space-y-1 text-sm">
           <span>Minimum points</span>
-          <input
+          <Input
             type="number"
             min={0}
             max={1000}
@@ -116,10 +125,10 @@ function FieldSettings({
               update({ ...field, min: Number(event.target.value) })
             }
           />
-        </label>
-        <label className="space-y-1 text-sm">
+        </Label>
+        <Label className="space-y-1 text-sm">
           <span>Maximum points</span>
-          <input
+          <Input
             type="number"
             min={0}
             max={1000}
@@ -131,7 +140,7 @@ function FieldSettings({
               update({ ...field, max: Number(event.target.value) })
             }
           />
-        </label>
+        </Label>
       </div>
     );
   }
@@ -149,9 +158,9 @@ function FieldSettings({
           });
         return (
           <div key={option.id} className="flex flex-wrap items-end gap-2">
-            <label className="min-w-40 flex-1 space-y-1 text-sm">
+            <Label className="min-w-40 flex-1 space-y-1 text-sm">
               <span className="sr-only">Choice label</span>
-              <input
+              <Input
                 value={option.label}
                 required
                 maxLength={300}
@@ -161,8 +170,8 @@ function FieldSettings({
                   editOption({ ...option, label: event.target.value })
                 }
               />
-            </label>
-            <label className="flex items-center gap-1.5 px-1 py-2 text-sm">
+            </Label>
+            <Label className="flex items-center gap-1.5 px-1 py-2 text-sm">
               <input
                 type="checkbox"
                 checked={Boolean(option.juniorOnly)}
@@ -171,8 +180,10 @@ function FieldSettings({
                 }
               />
               Junior only
-            </label>
-            <button
+            </Label>
+            <Button
+              variant="outline"
+              size="sm"
               type="button"
               className={action}
               disabled={field.options.length === 1}
@@ -184,11 +195,13 @@ function FieldSettings({
               }
             >
               Remove choice
-            </button>
+            </Button>
           </div>
         );
       })}
-      <button
+      <Button
+        variant="outline"
+        size="sm"
         type="button"
         className={action}
         disabled={field.options.length >= 30}
@@ -200,7 +213,7 @@ function FieldSettings({
         }
       >
         Add choice
-      </button>
+      </Button>
     </div>
   );
 }
@@ -214,9 +227,9 @@ function SectionEditor({
 }) {
   return (
     <div className="space-y-3">
-      <label className="block space-y-1 text-sm font-medium">
+      <Label className="block space-y-1 text-sm font-medium">
         <span>Section name</span>
-        <input
+        <Input
           value={section.label}
           required
           maxLength={300}
@@ -225,7 +238,7 @@ function SectionEditor({
             update({ ...section, label: event.target.value })
           }
         />
-      </label>
+      </Label>
       {section.fields.map((field, index) => {
         const setField = (updated: RubricField) =>
           update({
@@ -237,12 +250,12 @@ function SectionEditor({
         return (
           <div
             key={field.id}
-            className="space-y-3 rounded-lg border border-gray-200 bg-gray-50 p-3"
+            className="space-y-3 rounded-lg border border-border bg-muted/40 p-3"
           >
             <div className="grid gap-3 sm:grid-cols-[2fr_1fr]">
-              <label className="space-y-1 text-sm">
+              <Label className="space-y-1 text-sm">
                 <span>Question</span>
-                <input
+                <Input
                   value={field.label}
                   required
                   maxLength={300}
@@ -251,10 +264,10 @@ function SectionEditor({
                     setField({ ...field, label: event.target.value })
                   }
                 />
-              </label>
-              <label className="space-y-1 text-sm">
+              </Label>
+              <Label className="space-y-1 text-sm">
                 <span>Answer type</span>
-                <select
+                <AdminSelect
                   value={field.kind}
                   className={editorInput}
                   onChange={(event) =>
@@ -271,12 +284,12 @@ function SectionEditor({
                       {value}
                     </option>
                   ))}
-                </select>
-              </label>
+                </AdminSelect>
+              </Label>
             </div>
             <FieldSettings field={field} update={setField} />
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <label className="flex items-center gap-2 text-sm">
+              <Label className="flex items-center gap-2 text-sm">
                 <input
                   type="checkbox"
                   checked={field.required}
@@ -285,7 +298,7 @@ function SectionEditor({
                   }
                 />
                 Required
-              </label>
+              </Label>
               <div className="flex flex-wrap gap-2">
                 <OrderControls
                   index={index}
@@ -298,7 +311,9 @@ function SectionEditor({
                     })
                   }
                 />
-                <button
+                <Button
+                  variant="outline"
+                  size="sm"
                   type="button"
                   className={action}
                   disabled={section.fields.length === 1}
@@ -312,13 +327,15 @@ function SectionEditor({
                   }
                 >
                   Remove question
-                </button>
+                </Button>
               </div>
             </div>
           </div>
         );
       })}
-      <button
+      <Button
+        variant="outline"
+        size="sm"
         type="button"
         className={action}
         disabled={section.fields.length >= 50}
@@ -340,7 +357,7 @@ function SectionEditor({
         }
       >
         Add question
-      </button>
+      </Button>
     </div>
   );
 }
@@ -441,7 +458,9 @@ export default function ScoringSection() {
       </h3>
       <div className="flex flex-wrap gap-2">
         {INTERVIEW_ROLES.map((option) => (
-          <button
+          <Button
+            variant="outline"
+            size="sm"
             key={option}
             type="button"
             className={action}
@@ -455,40 +474,44 @@ export default function ScoringSection() {
             }}
           >
             {ROLE_LABELS[option]}
-          </button>
+          </Button>
         ))}
       </div>
       {!rubrics && !error && <p role="status">Loading rubrics…</p>}
       {error && (
-        <div
-          role="alert"
-          className="space-y-2 rounded-lg bg-red-50 p-3 text-sm text-red-700"
-        >
-          <p>{error}</p>
-          {errors.length > 0 && (
-            <ul className="list-disc pl-5">
-              {errors.map((message, index) => (
-                <li key={index}>{message}</li>
-              ))}
-            </ul>
-          )}
-          {(stale || !rubrics) && (
-            <button
-              type="button"
-              className={action}
-              onClick={() => {
-                if (stale)
-                  setDrafts((previous) => ({ ...previous, [role]: undefined }));
-                setRubrics(null);
-                setError("");
-                setErrors([]);
-                setAttempt((previous) => previous + 1);
-              }}
-            >
-              Reload rubrics
-            </button>
-          )}
-        </div>
+        <Alert variant="destructive">
+          <AlertDescription>
+            <p>{error}</p>
+            {errors.length > 0 && (
+              <ul className="list-disc pl-5">
+                {errors.map((message, index) => (
+                  <li key={index}>{message}</li>
+                ))}
+              </ul>
+            )}
+            {(stale || !rubrics) && (
+              <Button
+                variant="outline"
+                size="sm"
+                type="button"
+                className={action}
+                onClick={() => {
+                  if (stale)
+                    setDrafts((previous) => ({
+                      ...previous,
+                      [role]: undefined,
+                    }));
+                  setRubrics(null);
+                  setError("");
+                  setErrors([]);
+                  setAttempt((previous) => previous + 1);
+                }}
+              >
+                Reload rubrics
+              </Button>
+            )}
+          </AlertDescription>
+        </Alert>
       )}
       {feedback && (
         <p role="status" className="text-sm font-semibold text-green-800">
@@ -497,7 +520,7 @@ export default function ScoringSection() {
       )}
       {draft && current && (
         <form onSubmit={save} className="space-y-5">
-          <p className="text-sm text-gray-700">
+          <p className="text-sm text-foreground">
             Version {current.version} · {rubricMaximum(draft)} maximum points
           </p>
           <fieldset disabled={saving || stale} className="space-y-4">
@@ -505,7 +528,7 @@ export default function ScoringSection() {
             {draft.sections.map((section, index) => (
               <div
                 key={section.id}
-                className="space-y-3 rounded-lg border border-gray-300 p-4"
+                className="space-y-3 rounded-lg border border-input p-4"
               >
                 <div className="flex flex-wrap justify-end gap-2">
                   <OrderControls
@@ -516,7 +539,9 @@ export default function ScoringSection() {
                       changeDraft(move(draft.sections, index, direction))
                     }
                   />
-                  <button
+                  <Button
+                    variant="outline"
+                    size="sm"
                     type="button"
                     className={action}
                     disabled={draft.sections.length === 1}
@@ -527,7 +552,7 @@ export default function ScoringSection() {
                     }
                   >
                     Remove section
-                  </button>
+                  </Button>
                 </div>
                 <SectionEditor
                   section={section}
@@ -542,7 +567,9 @@ export default function ScoringSection() {
               </div>
             ))}
             <div className="flex flex-wrap gap-3">
-              <button
+              <Button
+                variant="outline"
+                size="sm"
                 type="button"
                 className={action}
                 disabled={draft.sections.length >= 30}
@@ -567,14 +594,16 @@ export default function ScoringSection() {
                 }
               >
                 Add section
-              </button>
-              <button
+              </Button>
+              <Button
+                variant="default"
+                size="sm"
                 type="submit"
-                className="rounded-lg bg-build-red-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+                className=""
                 disabled={!drafts[role]}
               >
                 {saving ? "Saving…" : "Save new version"}
-              </button>
+              </Button>
             </div>
           </fieldset>
         </form>

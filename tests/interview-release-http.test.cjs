@@ -53,6 +53,10 @@ test(
       INTERVIEW_FEATURE_ENABLED: "false",
     });
     try {
+      for (const path of ["/", "/about", "/services", "/projects", "/contact", "/apply", "/apply/product-manager", "/apply/software-developer"]) {
+        const html = await signedOut(path, { status: 200, html: true });
+        assert.doesNotMatch(html, /aria-label="Admin navigation"/);
+      }
       await signedOut("/interview", { status: 404, html: true });
       await signedOut("/interview/score/fixture", { status: 404, html: true });
       await signedOut("/api/interview/session", { status: 404 });
@@ -229,6 +233,10 @@ test(
         })()`);
         assert.equal(await waitFor("document.querySelector('main h1')?.textContent"), "Dashboard");
         await waitFor(`(() => {
+          const logo = document.querySelector('a[aria-label="BUILD Admin"] img');
+          return logo?.src.endsWith('/images/logo/admin-logo.svg') && logo.naturalWidth > 0;
+        })()`);
+        await waitFor(`(() => {
           const cards = [...document.querySelectorAll('[data-slot=card]')];
           return cards.some(card => card.textContent.includes('Waitlist members${data.waitlist.length}')) &&
             cards.filter(card => card.textContent.includes('Coming soon')).length === 2;
@@ -246,6 +254,41 @@ test(
         await waitFor("document.querySelector('main h1')?.textContent === 'Attendance'");
         await chooseSection("ats");
         await waitFor("document.querySelector('[role=tab][aria-selected=true]')?.textContent === 'Pipeline'");
+        const readStages = `[...document.querySelectorAll('[aria-label="Candidate pipeline"] section')].map(column => column.getAttribute('aria-label'))`;
+        await waitFor(`(${readStages}).length === 6`);
+        await page.evaluate(`(() => {
+          const controls = document.querySelector('[aria-label="Visible pipeline stages"]');
+          for (const button of controls.querySelectorAll('button[aria-pressed]')) {
+            if (!['Resume Review', 'Interview'].includes(button.textContent.trim())) button.click();
+          }
+        })()`);
+        await waitFor(`(${readStages}).length === 2`);
+        assert.deepEqual(await page.evaluate(readStages), ["Resume Review stage", "Interview stage"]);
+        await page.evaluate("window.beforePipelineReload = true");
+        await page.navigate("/admin?section=ats");
+        await waitFor(`!window.beforePipelineReload && (${readStages}).length === 2`);
+        assert.deepEqual(await page.evaluate(readStages), ["Resume Review stage", "Interview stage"]);
+        await page.evaluate(`[...document.querySelectorAll('[aria-label="Visible pipeline stages"] button')]
+          .find(button => button.textContent.trim() === 'Show all').click()`);
+        await waitFor(`(${readStages}).length === 6`);
+        await waitFor(`(() => {
+          const tab = [...document.querySelectorAll('[role=tab]')].find(tab => tab.textContent === 'ATS settings');
+          if (!tab) return false;
+          tab.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+          return true;
+        })()`);
+        await waitFor("document.querySelectorAll('main textarea').length === 4");
+        await chooseSection("waitlist");
+        await waitFor(`(() => {
+          const remove = document.querySelector('main table button[title="Delete"]');
+          if (!remove) return false;
+          remove.click();
+          return true;
+        })()`);
+        await waitFor("document.querySelector('[role=dialog]')?.textContent.includes('Confirm Delete')");
+        await page.evaluate(`[...document.querySelectorAll('[role=dialog] button')]
+          .find(button => button.textContent.trim() === 'Cancel').click()`);
+        await waitFor("!document.querySelector('[role=dialog]')");
         await chooseSection("applications");
         await waitFor("document.querySelector('[role=tab][aria-selected=true]')?.textContent === 'Status'");
         for (const [label, filename, fixtureId] of [
@@ -539,7 +582,9 @@ test(
             button => button.textContent.trim() === ${JSON.stringify(label)} && !button.disabled
           );
           if (!button) return false;
-          button.click();
+          if (button.getAttribute("role") === "tab") {
+            button.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+          } else button.click();
           return true;
         })()`);
         await waitFor(`(() => {
@@ -553,6 +598,15 @@ test(
           const input = label?.querySelector("input");
           return input && !input.disabled && input.value;
         })()`), "5");
+        for (const [tab, panel] of [
+          ["Accounts", "Accounts"],
+          ["Tracking", "Availability tracking"],
+          ["Scoring", "Scoring rubrics"],
+          ["Delivery", "Invitation delivery"],
+        ]) {
+          await click(tab);
+          await waitFor(`[...document.querySelectorAll('[role=tabpanel] h3')].some(heading => heading.textContent === ${JSON.stringify(panel)})`);
+        }
         await click("Schedule");
         await click("Create preview");
         const workload = await waitFor(`(() => {

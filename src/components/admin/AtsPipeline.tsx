@@ -1,4 +1,12 @@
-import { INTERVIEW_WRITE_HEADERS, type InvitationDeliveryResponse } from "../../types/interview";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
+import { AdminSelect } from "@/components/admin/AdminSelect";
+import {
+  INTERVIEW_WRITE_HEADERS,
+  type InvitationDeliveryResponse,
+} from "../../types/interview";
+import { Check, EyeOff } from "lucide-react";
 import React, {
   useCallback,
   useEffect,
@@ -18,6 +26,15 @@ import {
   STAGE_LABELS,
 } from "../../types/ats";
 import CandidateProfile from "./CandidateProfile";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { usePipelineStages } from "./use-pipeline-stages";
 import {
   answerLabel,
   candidateKey,
@@ -39,16 +56,19 @@ const PIPELINE_ROLES = ["product_manager", "software_developer"] as const;
 type StageFilters = Partial<Record<PipelineStage, CandidateFilters>>;
 
 const inputClass =
-  "w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-build-red-600";
-const buttonClass =
-  "rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-semibold hover:bg-gray-50 disabled:opacity-50";
+  "w-full rounded-lg border border-gray-300 bg-card px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-build-red-600";
 
-export default function AtsPipeline({ interviewEnabled = false }: { interviewEnabled?: boolean }) {
+export default function AtsPipeline({
+  interviewEnabled = false,
+}: {
+  interviewEnabled?: boolean;
+}) {
   const [candidates, setCandidates] = useState<Candidate[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [activeRole, setActiveRole] =
     useState<CandidateRole>("product_manager");
+  const { visibleStages, toggleStage, showAllStages } = usePipelineStages();
   const [columnFilters, setColumnFilters] = useState<
     Record<CandidateRole, StageFilters>
   >({ product_manager: {}, software_developer: {} });
@@ -125,7 +145,10 @@ export default function AtsPipeline({ interviewEnabled = false }: { interviewEna
     try {
       const response = await fetch("/api/admin/ats/candidates", {
         method: "PATCH",
-        headers: { "Content-Type": "application/json", ...INTERVIEW_WRITE_HEADERS },
+        headers: {
+          "Content-Type": "application/json",
+          ...INTERVIEW_WRITE_HEADERS,
+        },
         body: JSON.stringify({
           id: candidate.id,
           role: candidate.role,
@@ -175,17 +198,28 @@ export default function AtsPipeline({ interviewEnabled = false }: { interviewEna
       let prompt = `Send ${kind} emails to all unsent candidates in ${stage} across both positions? The selected tab and filters do not limit recipients. Saved templates for each position will be used.`;
       if (invites) {
         const overview = await fetch("/api/admin/ats/notifications");
-        const scope: InvitationDeliveryResponse & { error?: string } = await overview.json();
-        if (!overview.ok) throw new Error(scope.error || "Unable to load invitation scope");
-        if (!scope.periodId) throw new Error("Open an interview period before inviting applicants");
+        const scope: InvitationDeliveryResponse & { error?: string } =
+          await overview.json();
+        if (!overview.ok)
+          throw new Error(scope.error || "Unable to load invitation scope");
+        if (!scope.periodId)
+          throw new Error(
+            "Open an interview period before inviting applicants",
+          );
         expectedPeriodId = scope.periodId;
         prompt = `Queue invitations for ${scope.periodName}? Interview includes ${scope.eligibleByRole.product_manager} Product Manager applications and ${scope.eligibleByRole.software_developer} Software Developer applications across ${scope.distinctPeople} people. Each eligible application can receive its own code. Prior sends are skipped.`;
       }
       if (!mounted.current || !window.confirm(prompt)) return;
       const response = await fetch("/api/admin/ats/notifications", {
         method: "POST",
-        headers: { "Content-Type": "application/json", ...INTERVIEW_WRITE_HEADERS },
-        body: JSON.stringify({ kind, ...(expectedPeriodId ? { expectedPeriodId } : {}) }),
+        headers: {
+          "Content-Type": "application/json",
+          ...INTERVIEW_WRITE_HEADERS,
+        },
+        body: JSON.stringify({
+          kind,
+          ...(expectedPeriodId ? { expectedPeriodId } : {}),
+        }),
       });
       const payload = await response.json();
       if (!response.ok)
@@ -245,6 +279,9 @@ export default function AtsPipeline({ interviewEnabled = false }: { interviewEna
   const selected = roleCandidates.find(
     (candidate) => candidateKey(candidate) === selectedKey,
   );
+  const visibleCandidateCount = visible.filter(({ stage }) =>
+    visibleStages.includes(stage),
+  ).length;
   const setColumnFilter = (
     stage: PipelineStage,
     values: Partial<CandidateFilters>,
@@ -302,92 +339,99 @@ export default function AtsPipeline({ interviewEnabled = false }: { interviewEna
     <div className="space-y-6 p-4 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-bold text-gray-900">
+          <h2 className="text-2xl font-semibold text-foreground">
             Recruiting pipeline
           </h2>
-          <p className="mt-1 text-sm text-gray-600">
+          <p className="mt-1 text-sm text-muted-foreground">
             Move applicants between stages. Open a profile to review every
             answer.
           </p>
         </div>
-        <button
+        <Button
+          variant="outline"
+          size="sm"
           type="button"
           disabled={loading || pending.length > 0 || sending !== null}
           onClick={() => {
             setError("");
             void load();
           }}
-          className={buttonClass}
         >
           Refresh
-        </button>
+        </Button>
       </div>
-      <section
-        aria-label="Pipeline controls"
-        className="rounded-lg border border-build-red-100 bg-build-red-50 p-4"
-      >
-        <h3 className="font-bold text-gray-900">Email controls</h3>
-        <p className="mt-1 text-sm text-gray-700">
-          Send to all unsent candidates in the matching stage, across both
-          positions, regardless of the selected tab or filters. Configure
-          templates in ATS settings first.
-        </p>
-        <div className="mt-3 flex flex-wrap gap-3">
-          {(["interview", "offer"] as const).map((kind) => (
-            <button
-              key={kind}
-              type="button"
-              disabled={sending !== null || pending.length > 0 || loading}
-              onClick={() => void sendNotifications(kind)}
-              className="rounded-lg bg-build-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-build-red-700 disabled:opacity-50"
-            >
-              {sending === kind
-                ? "Sending…"
-                : results[kind]?.remaining
-                  ? `Continue ${kind} notifications (${results[kind]?.remaining})`
-                  : `Send ${kind} notifications`}
-            </button>
-          ))}
-        </div>
-        <div
-          aria-live="polite"
-          className="mt-2 space-y-2 text-sm text-gray-700"
-        >
-          {(["interview", "offer"] as const).map((kind) => {
-            const result = results[kind];
-            if (kind === "interview" && interviewEnabled && result) {
-              return <p key={kind}>{result.queued ?? 0} invitations queued, {result.remaining} remaining. Check Invitation delivery for provider status.</p>;
-            }
-            return result ? (
-              <p key={kind}>
-                <strong className="capitalize">{kind}:</strong> {result.sent}{" "}
-                sent, {result.skipped} skipped, {result.failed} failed,{" "}
-                {result.uncertain} requiring delivery review, {result.remaining}{" "}
-                remaining.
-                {result.failed > 0 &&
-                  " Failed deliveries can be retried with the send button."}
-                {result.uncertain > 0 &&
-                  " Check the delivery ledger and Resend before retrying uncertain deliveries; they are not automatically resent."}
-              </p>
-            ) : null;
-          })}
-        </div>
-      </section>
+      <Card aria-label="Pipeline controls">
+        <CardHeader className="flex flex-col gap-2">
+          <CardTitle>Email controls</CardTitle>
+          <CardDescription>
+            Send to all unsent candidates in the matching stage, across both
+            positions, regardless of the selected tab or filters. Configure
+            templates in ATS settings first.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-3 px-5 pb-4">
+          <div className="flex flex-wrap gap-3">
+            {(["interview", "offer"] as const).map((kind) => (
+              <Button
+                variant="default"
+                size="sm"
+                key={kind}
+                type="button"
+                disabled={sending !== null || pending.length > 0 || loading}
+                onClick={() => void sendNotifications(kind)}
+              >
+                {sending === kind
+                  ? "Sending…"
+                  : results[kind]?.remaining
+                    ? `Continue ${kind} notifications (${results[kind]?.remaining})`
+                    : `Send ${kind} notifications`}
+              </Button>
+            ))}
+          </div>
+          <div
+            aria-live="polite"
+            className="flex flex-col gap-2 text-sm text-foreground empty:hidden"
+          >
+            {(["interview", "offer"] as const).map((kind) => {
+              const result = results[kind];
+              if (kind === "interview" && interviewEnabled && result) {
+                return (
+                  <p key={kind}>
+                    {result.queued ?? 0} invitations queued, {result.remaining}{" "}
+                    remaining. Check Invitation delivery for provider status.
+                  </p>
+                );
+              }
+              return result ? (
+                <p key={kind}>
+                  <strong className="capitalize">{kind}:</strong> {result.sent}{" "}
+                  sent, {result.skipped} skipped, {result.failed} failed,{" "}
+                  {result.uncertain} requiring delivery review,{" "}
+                  {result.remaining} remaining.
+                  {result.failed > 0 &&
+                    " Failed deliveries can be retried with the send button."}
+                  {result.uncertain > 0 &&
+                    " Check the delivery ledger and Resend before retrying uncertain deliveries; they are not automatically resent."}
+                </p>
+              ) : null;
+            })}
+          </div>
+        </CardContent>
+      </Card>
       {error && (
-        <div
-          role="alert"
-          className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800"
-        >
-          {error}
-        </div>
+        <Alert variant="destructive">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
       )}
       <div
         role="tablist"
         aria-label="Recruiting pipelines"
-        className="flex flex-wrap gap-x-6 border-b border-gray-200"
+        className="flex flex-wrap gap-x-6 border-b border-border"
       >
         {PIPELINE_ROLES.map((role) => (
-          <button
+          <Button
+            variant="ghost"
+            size="sm"
             key={role}
             ref={(element) => {
               if (element) roleTabs.current[role] = element;
@@ -401,10 +445,10 @@ export default function AtsPipeline({ interviewEnabled = false }: { interviewEna
             tabIndex={activeRole === role ? 0 : -1}
             onClick={() => selectRole(role)}
             onKeyDown={(event) => handleRoleTabKeyDown(event, role)}
-            className={`border-b-2 px-2 py-3 text-sm font-semibold focus-visible:outline-build-red-600 ${activeRole === role ? "border-build-red-600 text-build-red-700" : "border-transparent text-gray-600 hover:text-gray-900"}`}
+            className={`border-b-2 px-2 py-3 text-sm font-semibold focus-visible:outline-build-red-600 ${activeRole === role ? "border-build-red-600 text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}
           >
             {ROLE_LABELS[role]}s
-          </button>
+          </Button>
         ))}
       </div>
       {loading ? (
@@ -414,7 +458,7 @@ export default function AtsPipeline({ interviewEnabled = false }: { interviewEna
           aria-labelledby={`${roleTabsId}-${activeRole}`}
           tabIndex={0}
         >
-          <p role="status" className="py-10 text-center text-gray-600">
+          <p role="status" className="py-10 text-center text-muted-foreground">
             Loading candidates…
           </p>
         </div>
@@ -426,12 +470,54 @@ export default function AtsPipeline({ interviewEnabled = false }: { interviewEna
           tabIndex={0}
           className="space-y-3"
         >
-          <p className="text-sm text-gray-500">
-            {visible.length} of {roleCandidates.length} candidates shown. Drag
-            cards or use their stage menu. Updates from other admins refresh
-            every 20 seconds.
-          </p>
           <div
+            role="group"
+            aria-label="Visible pipeline stages"
+            className="flex flex-wrap items-center gap-2"
+          >
+            <span className="mr-1 text-sm font-medium text-muted-foreground">
+              Show stages
+            </span>
+            {PIPELINE_STAGES.map((stage) => {
+              const shown = visibleStages.includes(stage);
+              const Icon = shown ? Check : EyeOff;
+              return (
+                <Button
+                  key={stage}
+                  size="sm"
+                  type="button"
+                  variant={shown ? "secondary" : "outline"}
+                  aria-pressed={shown}
+                  onClick={() => toggleStage(stage)}
+                >
+                  <Icon data-icon="inline-start" aria-hidden="true" />
+                  {STAGE_LABELS[stage]}
+                </Button>
+              );
+            })}
+            {visibleStages.length < PIPELINE_STAGES.length && (
+              <Button
+                size="sm"
+                type="button"
+                variant="ghost"
+                onClick={showAllStages}
+              >
+                Show all
+              </Button>
+            )}
+          </div>
+          <p className="text-sm text-muted-foreground">
+            {visibleCandidateCount} of {roleCandidates.length} candidates shown.
+            Drag cards or use their stage menu. Updates from other admins
+            refresh every 20 seconds.
+          </p>
+          {visibleStages.length === 0 && (
+            <p className="rounded-lg border border-dashed p-6 text-sm text-muted-foreground">
+              No stages are visible. Choose a stage above to restore it.
+            </p>
+          )}
+          <div
+            hidden={visibleStages.length === 0}
             role="region"
             aria-label="Candidate pipeline"
             tabIndex={0}
@@ -441,7 +527,7 @@ export default function AtsPipeline({ interviewEnabled = false }: { interviewEna
               key={activeRole}
               className="grid auto-cols-[minmax(15rem,1fr)] grid-flow-col items-start gap-4"
             >
-              {PIPELINE_STAGES.map((stage) => {
+              {visibleStages.map((stage) => {
                 const showTechnicalScore =
                   stage === "FINAL_REVIEW" ||
                   stage === "OFFER" ||
@@ -480,18 +566,18 @@ export default function AtsPipeline({ interviewEnabled = false }: { interviewEna
                         setDraggingOver(null);
                     }}
                     onDrop={(event) => dropCandidate(event, stage)}
-                    className={`min-h-[360px] min-w-0 rounded-xl border p-3 ${draggingOver === stage ? "border-build-red-500 bg-build-red-50" : "border-gray-200 bg-gray-50"}`}
+                    className={`min-h-[360px] min-w-0 rounded-xl border p-3 ${draggingOver === stage ? "border-build-red-500 bg-primary/5" : "border-border bg-muted/40"}`}
                   >
                     <div className="mb-3 flex items-center justify-between gap-2">
-                      <h3 className="font-bold text-gray-900">
+                      <h3 className="font-semibold text-foreground">
                         {STAGE_LABELS[stage]}
                       </h3>
-                      <span className="shrink-0 whitespace-nowrap rounded-full bg-white px-2 py-1 text-xs text-gray-600">
+                      <span className="shrink-0 whitespace-nowrap rounded-full bg-card px-2 py-1 text-xs text-muted-foreground">
                         {stageCandidates.length} / {total}
                       </span>
                     </div>
-                    <details className="mb-4 rounded-lg border bg-white p-2">
-                      <summary className="cursor-pointer text-sm font-semibold text-gray-600">
+                    <details className="mb-4 rounded-lg border bg-card p-2">
+                      <summary className="cursor-pointer text-sm font-semibold text-muted-foreground">
                         Filters
                         <span className="sr-only">
                           {" "}
@@ -500,9 +586,9 @@ export default function AtsPipeline({ interviewEnabled = false }: { interviewEna
                         {hasFilters && " (active)"}
                       </summary>
                       <div className="mt-3 space-y-3">
-                        <label className="block text-xs font-semibold">
+                        <Label className="block text-xs font-semibold">
                           Search all answers
-                          <input
+                          <Input
                             type="search"
                             value={stageFilters.search}
                             onChange={(event) =>
@@ -513,10 +599,10 @@ export default function AtsPipeline({ interviewEnabled = false }: { interviewEna
                             placeholder="Name, email, major, essay…"
                             className={`mt-1 ${inputClass}`}
                           />
-                        </label>
-                        <label className="block text-xs font-semibold">
+                        </Label>
+                        <Label className="block text-xs font-semibold">
                           Grad Year
-                          <select
+                          <AdminSelect
                             value={stageFilters.graduatingYear}
                             onChange={(event) =>
                               setColumnFilter(stage, {
@@ -539,11 +625,11 @@ export default function AtsPipeline({ interviewEnabled = false }: { interviewEna
                                 {year}
                               </option>
                             ))}
-                          </select>
-                        </label>
-                        <label className="block text-xs font-semibold">
+                          </AdminSelect>
+                        </Label>
+                        <Label className="block text-xs font-semibold">
                           Hours Per Week
-                          <select
+                          <AdminSelect
                             value={stageFilters.hoursPerWeek}
                             onChange={(event) =>
                               setColumnFilter(stage, {
@@ -560,11 +646,11 @@ export default function AtsPipeline({ interviewEnabled = false }: { interviewEna
                                 </option>
                               ),
                             )}
-                          </select>
-                        </label>
-                        <label className="block text-xs font-semibold">
+                          </AdminSelect>
+                        </Label>
+                        <Label className="block text-xs font-semibold">
                           Application answer
-                          <select
+                          <AdminSelect
                             value={stageFilters.answerField}
                             onChange={(event) =>
                               setColumnFilter(stage, {
@@ -580,11 +666,11 @@ export default function AtsPipeline({ interviewEnabled = false }: { interviewEna
                                 {answerLabel(field)}
                               </option>
                             ))}
-                          </select>
-                        </label>
-                        <label className="block text-xs font-semibold">
+                          </AdminSelect>
+                        </Label>
+                        <Label className="block text-xs font-semibold">
                           Answer contains / equals
-                          <input
+                          <Input
                             type="text"
                             disabled={!stageFilters.answerField}
                             value={stageFilters.answerValue}
@@ -596,11 +682,11 @@ export default function AtsPipeline({ interviewEnabled = false }: { interviewEna
                             }
                             className={`mt-1 ${inputClass}`}
                           />
-                        </label>
+                        </Label>
                         {showTechnicalScore && (
-                          <label className="block text-xs font-semibold">
+                          <Label className="block text-xs font-semibold">
                             Minimum technical score
-                            <input
+                            <Input
                               type="number"
                               min="0"
                               max="100"
@@ -613,9 +699,9 @@ export default function AtsPipeline({ interviewEnabled = false }: { interviewEna
                               }
                               className={`mt-1 ${inputClass}`}
                             />
-                          </label>
+                          </Label>
                         )}
-                        <label className="flex items-center gap-2 text-xs">
+                        <Label className="flex items-center gap-2 text-xs">
                           <input
                             type="checkbox"
                             checked={stageFilters.starredOnly}
@@ -626,16 +712,18 @@ export default function AtsPipeline({ interviewEnabled = false }: { interviewEna
                             }
                           />
                           Starred only
-                        </label>
-                        <button
+                        </Label>
+                        <Button
+                          variant="outline"
+                          size="sm"
                           type="button"
                           onClick={() =>
                             setColumnFilter(stage, { ...EMPTY_FILTERS })
                           }
-                          className="text-xs text-build-red-700 underline"
+                          className="text-primary underline"
                         >
                           Clear column filters
-                        </button>
+                        </Button>
                       </div>
                     </details>
                     <div className="space-y-3">
@@ -651,17 +739,21 @@ export default function AtsPipeline({ interviewEnabled = false }: { interviewEna
                               event.dataTransfer.effectAllowed = "move";
                             }}
                             onDragEnd={() => setDraggingOver(null)}
-                            className={`break-words rounded-lg border border-gray-200 bg-white p-3 shadow-sm ${busy ? "opacity-60" : "cursor-grab"}`}
+                            className={`break-words rounded-lg border border-border bg-card p-3 shadow-sm ${busy ? "opacity-60" : "cursor-grab"}`}
                           >
                             <div className="flex items-start justify-between gap-2">
-                              <button
+                              <Button
+                                variant="link"
+                                size="sm"
                                 type="button"
                                 onClick={() => setSelectedKey(key)}
-                                className="min-w-0 text-left font-semibold text-gray-900 hover:text-build-red-700 hover:underline"
+                                className="min-w-0 text-left hover:underline h-auto p-0 justify-start whitespace-normal"
                               >
                                 {candidate.fullName}
-                              </button>
-                              <button
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="sm"
                                 type="button"
                                 disabled={busy}
                                 aria-label={`${candidate.starred ? "Unstar" : "Star"} ${candidate.fullName}`}
@@ -674,32 +766,32 @@ export default function AtsPipeline({ interviewEnabled = false }: { interviewEna
                                 className={`shrink-0 text-xl leading-none ${candidate.starred ? "text-amber-500" : "text-gray-400"}`}
                               >
                                 {candidate.starred ? "★" : "☆"}
-                              </button>
+                              </Button>
                             </div>
-                            <p className="mt-2 text-xs font-medium text-build-red-700">
+                            <p className="mt-2 text-xs font-medium text-primary">
                               {ROLE_LABELS[candidate.role]}
                             </p>
-                            <p className="mt-1 break-words text-xs text-gray-500">
+                            <p className="mt-1 break-words text-xs text-muted-foreground">
                               {candidate.email}
                             </p>
-                            <p className="mt-2 text-xs text-gray-600">
+                            <p className="mt-2 text-xs text-muted-foreground">
                               {String(candidate.answers.majors || "")} ·{" "}
                               {String(candidate.answers.graduatingYear || "")}
                             </p>
                             {showTechnicalScore &&
                               candidate.technicalScore !== null && (
-                                <p className="mt-2 text-xs text-gray-600">
+                                <p className="mt-2 text-xs text-muted-foreground">
                                   Technical: {candidate.technicalScore}/100
                                 </p>
                               )}
                             {candidate.reviewerScore !== null && (
-                              <p className="mt-1 text-xs text-gray-600">
+                              <p className="mt-1 text-xs text-muted-foreground">
                                 Review: {candidate.reviewerScore}/100
                               </p>
                             )}
-                            <label className="mt-3 block text-xs text-gray-600">
+                            <Label className="mt-3 block text-xs text-muted-foreground">
                               Move to
-                              <select
+                              <AdminSelect
                                 disabled={busy}
                                 aria-label={`Stage for ${candidate.fullName}`}
                                 value={candidate.stage}
@@ -715,13 +807,13 @@ export default function AtsPipeline({ interviewEnabled = false }: { interviewEna
                                     {STAGE_LABELS[value]}
                                   </option>
                                 ))}
-                              </select>
-                            </label>
+                              </AdminSelect>
+                            </Label>
                           </article>
                         );
                       })}
                       {stageCandidates.length === 0 && (
-                        <p className="rounded-lg border border-dashed border-gray-300 px-3 py-8 text-center text-xs text-gray-500">
+                        <p className="rounded-lg border border-dashed border-input px-3 py-8 text-center text-xs text-muted-foreground">
                           {total
                             ? "No candidates match these filters."
                             : "No candidates in this stage."}

@@ -9,6 +9,7 @@ import {
   Wallet,
   Workflow,
 } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
@@ -73,7 +74,14 @@ function WorkspaceSidebar({
           <SidebarMenuItem>
             <SidebarMenuButton asChild size="lg" tooltip="BUILD Admin" className="group-data-[collapsible=icon]:!p-0">
               <Link href={adminHref("dashboard")} shallow onClick={closeMobile} aria-label="BUILD Admin">
-                <span className="grid size-8 shrink-0 place-items-center rounded-md bg-build-red-700 text-sm font-bold text-white" aria-hidden="true">B</span>
+                <Image
+                  src="/images/logo/admin-logo.svg"
+                  alt=""
+                  width={32}
+                  height={32}
+                  className="size-8 shrink-0 object-contain"
+                  unoptimized
+                />
                 <span className="truncate font-montserrat text-base font-bold tracking-tight">
                   BUILD <span className="font-medium text-muted-foreground">Admin</span>
                 </span>

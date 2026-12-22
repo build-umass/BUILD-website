@@ -1,3 +1,14 @@
+import { Button } from "@/components/ui/button";
+import {
+  Table,
+  TableHeader,
+  TableRow,
+  TableHead,
+  TableBody,
+  TableCell,
+} from "@/components/ui/table";
+import { Label } from "@/components/ui/label";
+import { AdminSelect } from "@/components/admin/AdminSelect";
 import { useState } from "react";
 import type { PreviewView } from "../../../types/interview";
 import InterviewCalendar from "../../interview/InterviewCalendar";
@@ -27,34 +38,37 @@ export default function PreviewSchedule({
       <div
         role="group"
         aria-label="Schedule preview view"
-        className="inline-flex rounded-md border border-gray-300 p-0.5"
+        className="inline-flex rounded-md border border-input p-0.5"
       >
         {views.map(({ id, label }) => (
-          <button
+          <Button
+            variant={view === id ? "secondary" : "ghost"}
+            size="sm"
             key={id}
             type="button"
             aria-pressed={view === id}
             onClick={() => setView(id)}
-            className="rounded px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-100 aria-pressed:bg-gray-900 aria-pressed:text-white"
           >
             {label}
-          </button>
+          </Button>
         ))}
       </div>
       {!calendar.interviewers.length ? (
-        <p className="text-sm text-gray-600">No interviewers in this period.</p>
+        <p className="text-sm text-muted-foreground">
+          No interviewers in this period.
+        </p>
       ) : view === "full" ? (
         <>
-          <p className="text-sm text-gray-600">
+          <p className="text-sm text-muted-foreground">
             Totals include existing bookings and proposed interviews.
           </p>
-          <div className="overflow-x-auto rounded-md border border-gray-200">
-            <table
+          <div className="overflow-x-auto rounded-md border border-border">
+            <Table
               aria-label="Interviewer workload"
               className="w-full whitespace-nowrap text-left text-sm"
             >
-              <thead className="border-b bg-gray-50 text-gray-700">
-                <tr>
+              <TableHeader className="border-b bg-muted/40 text-foreground">
+                <TableRow>
                   {[
                     "Interviewer",
                     "Interviews",
@@ -63,48 +77,53 @@ export default function PreviewSchedule({
                     "Juniors",
                     "Seniors",
                   ].map((label) => (
-                    <th
+                    <TableHead
                       key={label}
                       scope="col"
                       className="px-3 py-2 font-medium"
                     >
                       {label}
-                    </th>
+                    </TableHead>
                   ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-200 tabular-nums">
+                </TableRow>
+              </TableHeader>
+              <TableBody className="divide-y divide-border tabular-nums">
                 {calendar.interviewers.map((entry) => (
-                  <tr key={entry.interviewerId}>
-                    <th scope="row" className="px-3 py-2 text-left font-medium">
+                  <TableRow key={entry.interviewerId}>
+                    <TableHead
+                      scope="row"
+                      className="px-3 py-2 text-left font-medium"
+                    >
                       {entry.interviewerName}
-                    </th>
-                    <td className="px-3 py-2">{entry.assignments.length}</td>
-                    <td className="px-3 py-2">
+                    </TableHead>
+                    <TableCell className="px-3 py-2">
+                      {entry.assignments.length}
+                    </TableCell>
+                    <TableCell className="px-3 py-2">
                       {number.format(entry.bookedMinutes / 60)}
-                    </td>
-                    <td className="px-3 py-2">
+                    </TableCell>
+                    <TableCell className="px-3 py-2">
                       {entry.availableMinutes
                         ? `${Math.round((100 * entry.filledMinutes) / entry.availableMinutes)}%`
                         : "No availability"}
-                    </td>
-                    <td className="px-3 py-2">{entry.juniors}</td>
-                    <td className="px-3 py-2">{entry.seniors}</td>
-                  </tr>
+                    </TableCell>
+                    <TableCell className="px-3 py-2">{entry.juniors}</TableCell>
+                    <TableCell className="px-3 py-2">{entry.seniors}</TableCell>
+                  </TableRow>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         </>
       ) : (
         interviewer && (
           <>
-            <label className="block max-w-sm space-y-1 text-sm font-medium">
+            <Label className="block max-w-sm space-y-1 text-sm font-medium">
               Interviewer
-              <select
+              <AdminSelect
                 value={interviewerId}
                 onChange={({ target }) => setInterviewerId(target.value)}
-                className="block w-full rounded border border-gray-300 bg-white px-3 py-2 text-sm"
+                className="block w-full"
               >
                 {calendar.interviewers.map(
                   ({ interviewerId, interviewerName }) => (
@@ -113,9 +132,9 @@ export default function PreviewSchedule({
                     </option>
                   ),
                 )}
-              </select>
-            </label>
-            <p className="text-sm text-gray-600">New York time</p>
+              </AdminSelect>
+            </Label>
+            <p className="text-sm text-muted-foreground">New York time</p>
             <InterviewCalendar
               dates={calendar.dates}
               assignments={interviewer.assignments}
@@ -123,7 +142,9 @@ export default function PreviewSchedule({
               label={`${interviewer.interviewerName}’s interview calendar`}
             />
             {!interviewer.assignments.length && (
-              <p className="text-sm text-gray-600">No interviews scheduled.</p>
+              <p className="text-sm text-muted-foreground">
+                No interviews scheduled.
+              </p>
             )}
           </>
         )
