@@ -1,7 +1,17 @@
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import React, { useEffect, useState } from "react";
 import { EmailTemplate, ROLE_LABELS } from "../../types/ats";
 
-export default function AtsSettings({ interviewEnabled = false }: { interviewEnabled?: boolean }) {
+export default function AtsSettings({
+  interviewEnabled = false,
+}: {
+  interviewEnabled?: boolean;
+}) {
   const [templates, setTemplates] = useState<EmailTemplate[]>([]);
   const [configured, setConfigured] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -84,32 +94,34 @@ export default function AtsSettings({ interviewEnabled = false }: { interviewEna
   return (
     <div className="space-y-6 p-4 sm:p-6">
       <div>
-        <h2 className="text-2xl font-bold text-gray-900">ATS settings</h2>
-        <p className="mt-2 text-sm text-gray-600">
+        <h2 className="text-2xl font-semibold text-foreground">ATS settings</h2>
+        <p className="mt-2 text-sm text-muted-foreground">
           Customize interview and offer emails for each position. Sending is
           controlled from the Pipeline tab.
-          {interviewEnabled && " Invitation emails include the application role, portal link, code and expiration automatically."}
+          {interviewEnabled &&
+            " Invitation emails include the application role, portal link, code and expiration automatically."}
         </p>
       </div>
       {error && (
-        <div
-          role="alert"
-          className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800"
-        >
-          {error}
-          {templates.length === 0 && (
-            <button
-              type="button"
-              onClick={() => setAttempt((value) => value + 1)}
-              className="ml-3 underline"
-            >
-              Retry
-            </button>
-          )}
-        </div>
+        <Alert variant="destructive">
+          <AlertDescription>
+            {error}
+            {templates.length === 0 && (
+              <Button
+                variant="outline"
+                size="sm"
+                type="button"
+                onClick={() => setAttempt((value) => value + 1)}
+                className="ml-3 underline"
+              >
+                Retry
+              </Button>
+            )}
+          </AlertDescription>
+        </Alert>
       )}
       {loading ? (
-        <p role="status" className="py-10 text-center text-gray-600">
+        <p role="status" className="py-10 text-center text-muted-foreground">
           Loading email templates…
         </p>
       ) : (
@@ -122,7 +134,7 @@ export default function AtsSettings({ interviewEnabled = false }: { interviewEna
                 verified sender before sending.
               </p>
             )}
-            <div className="rounded-lg border border-gray-200 bg-gray-50 p-4 text-sm text-gray-700">
+            <div className="rounded-lg border border-border bg-muted/40 p-4 text-sm text-foreground">
               <p>
                 Templates are plain text. Use these placeholders to personalize
                 each message:
@@ -136,7 +148,7 @@ export default function AtsSettings({ interviewEnabled = false }: { interviewEna
                 ].map((placeholder) => (
                   <code
                     key={placeholder}
-                    className="rounded border bg-white px-2 py-1 text-xs"
+                    className="rounded border bg-card px-2 py-1 text-xs"
                   >
                     {placeholder}
                   </code>
@@ -151,57 +163,60 @@ export default function AtsSettings({ interviewEnabled = false }: { interviewEna
               <fieldset disabled={saving} className="grid gap-6 lg:grid-cols-2">
                 <legend className="sr-only">Email templates</legend>
                 {templates.map((template, index) => (
-                  <section
-                    key={`${template.role}:${template.kind}`}
-                    className="space-y-4 rounded-xl border border-gray-200 p-5"
-                  >
-                    <h3 className="font-bold text-gray-900">
-                      {ROLE_LABELS[template.role]} —{" "}
-                      {template.kind === "interview" ? "Interview" : "Offer"}
-                    </h3>
-                    <label className="block text-sm font-semibold text-gray-700">
-                      Subject
-                      <input
-                        required
-                        maxLength={200}
-                        value={template.subject}
-                        onChange={(event) =>
-                          edit(index, { subject: event.target.value })
-                        }
-                        className="mt-1 block w-full rounded-lg border border-gray-300 px-3 py-2 font-normal focus:outline-none focus:ring-2 focus:ring-build-red-600"
-                      />
-                    </label>
-                    <label className="block text-sm font-semibold text-gray-700">
-                      Message
-                      {template.kind === "interview" && (
-                        <span className="mt-1 block text-xs font-normal text-gray-600">
-                          Place <code>{"{{code}}"}</code> where the applicant’s seven-digit portal code should appear.
-                        </span>
-                      )}
-                      <textarea
-                        required
-                        rows={10}
-                        maxLength={20000}
-                        value={template.body}
-                        onChange={(event) =>
-                          edit(index, { body: event.target.value })
-                        }
-                        className="mt-1 block w-full rounded-lg border border-gray-300 px-3 py-2 font-normal focus:outline-none focus:ring-2 focus:ring-build-red-600"
-                      />
-                    </label>
-                  </section>
+                  <Card key={`${template.role}:${template.kind}`}>
+                    <CardHeader>
+                      <CardTitle>
+                        {ROLE_LABELS[template.role]} —{" "}
+                        {template.kind === "interview" ? "Interview" : "Offer"}
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent className="flex flex-col gap-4 px-5 pb-5">
+                      <Label className="block text-sm font-semibold text-foreground">
+                        Subject
+                        <Input
+                          required
+                          maxLength={200}
+                          value={template.subject}
+                          onChange={(event) =>
+                            edit(index, { subject: event.target.value })
+                          }
+                          className="mt-1 block w-full font-normal"
+                        />
+                      </Label>
+                      <Label className="block text-sm font-semibold text-foreground">
+                        Message
+                        {template.kind === "interview" && (
+                          <span className="mt-1 block text-xs font-normal text-muted-foreground">
+                            Place <code>{"{{code}}"}</code> where the
+                            applicant’s seven-digit portal code should appear.
+                          </span>
+                        )}
+                        <Textarea
+                          required
+                          rows={10}
+                          maxLength={20000}
+                          value={template.body}
+                          onChange={(event) =>
+                            edit(index, { body: event.target.value })
+                          }
+                          className="mt-1 block w-full font-normal"
+                        />
+                      </Label>
+                    </CardContent>
+                  </Card>
                 ))}
               </fieldset>
               <p role="status" className="text-sm text-green-700">
                 {message}
               </p>
-              <button
+              <Button
+                variant="default"
+                size="sm"
                 type="submit"
                 disabled={saving}
-                className="rounded-lg bg-build-red-600 px-5 py-3 font-semibold text-white hover:bg-build-red-700 disabled:opacity-50"
               >
                 {saving ? "Saving…" : "Save all templates"}
-              </button>
+              </Button>
             </form>
           </>
         )

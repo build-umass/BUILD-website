@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import dynamic from "next/dynamic";
 
 const sections = [
@@ -28,45 +28,24 @@ const sections = [
   },
 ] as const;
 
-type Section = (typeof sections)[number]["label"];
-
 export default function InterviewSettings() {
-  const [section, setSection] = useState<Section>("Period");
-  const { Component } =
-    sections.find(({ label }) => label === section) ?? sections[0];
-
   return (
-    <section
-      className="space-y-5 p-6"
-      aria-labelledby="interview-settings-heading"
-    >
-      <h2
-        id="interview-settings-heading"
-        className="text-xl font-bold text-build-red-600"
-      >
-        Interview Settings
-      </h2>
-      <nav
-        className="flex flex-wrap gap-2 border-b border-gray-200 pb-3"
+    <Tabs defaultValue="Period" className="flex flex-col gap-4 p-4 sm:p-6">
+      <TabsList
+        className="h-auto flex-wrap justify-start self-start"
         aria-label="Interview settings sections"
       >
         {sections.map(({ label }) => (
-          <button
-            key={label}
-            type="button"
-            aria-pressed={section === label}
-            onClick={() => setSection(label)}
-            className={`rounded px-3 py-2 text-sm font-semibold transition-colors ${
-              section === label
-                ? "bg-build-red-600 text-white"
-                : "text-gray-700 hover:bg-gray-100"
-            }`}
-          >
+          <TabsTrigger key={label} value={label}>
             {label}
-          </button>
+          </TabsTrigger>
         ))}
-      </nav>
-      <Component />
-    </section>
+      </TabsList>
+      {sections.map(({ label, Component }) => (
+        <TabsContent key={label} value={label} className="mt-0">
+          <Component />
+        </TabsContent>
+      ))}
+    </Tabs>
   );
 }

@@ -1,3 +1,6 @@
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Label } from "@/components/ui/label";
+import { Button } from "@/components/ui/button";
 import { useEffect, useState } from "react";
 import { formatInterviewDateTime } from "../../../lib/interview/time";
 import type { CandidateRole } from "../../../types/ats";
@@ -48,14 +51,14 @@ function EvaluationHistory({
     <div className="space-y-3">
       {evaluations.map((evaluation) => (
         <details
-          className="rounded-lg border bg-white px-4 py-3"
+          className="rounded-lg border bg-card px-4 py-3"
           key={evaluation.bookingId}
         >
           <summary className="cursor-pointer font-semibold">
             {evaluation.points} of {evaluation.maxPoints} points ·{" "}
             {evaluation.periodName}
           </summary>
-          <p className="mt-2 text-sm text-gray-700">
+          <p className="mt-2 text-sm text-foreground">
             {evaluation.authorName} ·{" "}
             {formatInterviewDateTime(evaluation.submittedAt)}
           </p>
@@ -65,7 +68,7 @@ function EvaluationHistory({
               <dl className="space-y-2 text-sm">
                 {section.fields.map((field) => (
                   <div key={field.id}>
-                    <dt className="text-gray-600">{field.label}</dt>
+                    <dt className="text-muted-foreground">{field.label}</dt>
                     <dd className="whitespace-pre-wrap break-words">
                       {displayEvaluationAnswer(field, evaluation.answers)}
                     </dd>
@@ -82,7 +85,9 @@ function EvaluationHistory({
       ))}
     </div>
   ) : (
-    <p className="text-sm text-gray-700">No interview evaluations submitted.</p>
+    <p className="text-sm text-foreground">
+      No interview evaluations submitted.
+    </p>
   );
 }
 
@@ -178,23 +183,23 @@ export default function CandidateInterviewDetails({
       aria-labelledby="candidate-interview-title"
       className="space-y-3 border-t pt-5"
     >
-      <h3 id="candidate-interview-title" className="text-lg font-bold">
+      <h3 id="candidate-interview-title" className="text-lg font-semibold">
         Interview evaluations
       </h3>
       {error && (
-        <p role="alert" className="text-sm text-red-700">
-          {error}
-        </p>
+        <Alert variant="destructive">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
       )}
       {!history && !error && (
-        <p role="status" className="text-sm text-gray-700">
+        <p role="status" className="text-sm text-foreground">
           Loading evaluations…
         </p>
       )}
       {history && <EvaluationHistory evaluations={history} />}
       {eligibility?.periodId && (
-        <div className="space-y-1 rounded-lg border bg-gray-50 px-4 py-3">
-          <label className="flex items-start gap-2 text-sm font-medium">
+        <div className="space-y-1 rounded-lg border bg-muted/40 px-4 py-3">
+          <Label className="flex items-start gap-2 text-sm font-medium">
             <input
               type="checkbox"
               className="mt-0.5"
@@ -203,28 +208,30 @@ export default function CandidateInterviewDetails({
               onChange={(event) => void update(event.currentTarget.checked)}
             />
             Eligible for junior interview questions
-          </label>
+          </Label>
           {eligibility.editable && (
-            <p className="text-sm text-gray-700">
+            <p className="text-sm text-foreground">
               Applies when this application’s interview starts.
             </p>
           )}
         </div>
       )}
       {notice && (
-        <p role="status" className="text-sm text-gray-700">
+        <p role="status" className="text-sm text-foreground">
           {notice}
         </p>
       )}
       {eligibilityError && (
-        <p role="alert" className="text-sm text-red-700">
-          {eligibilityError}
-        </p>
+        <Alert variant="destructive">
+          <AlertDescription>{eligibilityError}</AlertDescription>
+        </Alert>
       )}
       {(error || eligibilityError) && (
-        <button
+        <Button
+          variant="outline"
+          size="sm"
           type="button"
-          className="text-sm font-semibold text-build-red-700 underline"
+          className="text-primary underline"
           onClick={() => {
             setError("");
             setEligibilityError("");
@@ -232,7 +239,7 @@ export default function CandidateInterviewDetails({
           }}
         >
           Refresh interview details
-        </button>
+        </Button>
       )}
     </section>
   );

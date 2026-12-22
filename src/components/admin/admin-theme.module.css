@@ -1,0 +1,11 @@
+.theme {
+  --primary: 0 74% 37%;
+  --primary-foreground: 0 0% 100%;
+  --accent: 0 55% 97%;
+  --accent-foreground: 0 62% 30%;
+  --ring: 0 74% 42%;
+}
+
+.theme input:where([type="checkbox"], [type="radio"]) {
+  accent-color: hsl(var(--primary));
+}

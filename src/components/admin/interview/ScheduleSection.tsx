@@ -1,3 +1,7 @@
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Label } from "@/components/ui/label";
+import { AdminSelect } from "@/components/admin/AdminSelect";
+import { Button } from "@/components/ui/button";
 import {
   useCallback,
   useEffect,
@@ -38,13 +42,6 @@ const reasonLabels: Record<UnscheduledReason, string> = {
   COMPETITION: "Other applications use the available capacity",
   SEARCH_INCOMPLETE: "The search reached its limit",
 };
-
-const primary =
-  "rounded bg-build-red-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50";
-const secondary =
-  "rounded border border-gray-400 px-4 py-2 text-sm font-semibold text-gray-800 disabled:opacity-50";
-const selectClass =
-  "block w-full rounded border border-gray-300 bg-white px-3 py-2 text-sm disabled:bg-gray-100";
 
 class ScheduleRequestError extends Error {
   constructor(readonly data: Partial<InterviewApiError>) {
@@ -149,7 +146,8 @@ function ManualBooking({
   const slots = data.slots.filter(
     ({ id, role }) =>
       (!role || candidate?.role === role) &&
-      candidate?.slotIds.includes(id) && interviewer?.slotIds.includes(id),
+      candidate?.slotIds.includes(id) &&
+      interviewer?.slotIds.includes(id),
   );
   const validSelection = Boolean(
     candidate && interviewer && slots.some(({ id }) => id === slotId),
@@ -199,7 +197,7 @@ function ManualBooking({
   return (
     <form
       onSubmit={onSubmit}
-      className="space-y-4 rounded border border-gray-300 bg-gray-50 p-4"
+      className="space-y-4 rounded border border-input bg-muted/40 p-4"
       aria-label={title}
     >
       <h4 className="font-semibold">{title}</h4>
@@ -217,10 +215,9 @@ function ManualBooking({
       {selectAssignment && (
         <div className="grid gap-3 md:grid-cols-3">
           {action.kind === "assign" && (
-            <label className="space-y-1 text-sm font-medium">
+            <Label className="space-y-1 text-sm font-medium">
               Application
-              <select
-                className={selectClass}
+              <AdminSelect
                 value={participationId}
                 required
                 onChange={({ target }) => {
@@ -239,13 +236,12 @@ function ManualBooking({
                     {entry.candidateName} · {ROLE_LABELS[entry.role]}
                   </option>
                 ))}
-              </select>
-            </label>
+              </AdminSelect>
+            </Label>
           )}
-          <label className="space-y-1 text-sm font-medium">
+          <Label className="space-y-1 text-sm font-medium">
             Interviewer
-            <select
-              className={selectClass}
+            <AdminSelect
               value={interviewerId}
               required
               disabled={!candidate}
@@ -261,12 +257,11 @@ function ManualBooking({
                   {entry.interviewerName}
                 </option>
               ))}
-            </select>
-          </label>
-          <label className="space-y-1 text-sm font-medium">
+            </AdminSelect>
+          </Label>
+          <Label className="space-y-1 text-sm font-medium">
             Shared time in New York
-            <select
-              className={selectClass}
+            <AdminSelect
               value={slotId}
               required
               disabled={!interviewer}
@@ -285,34 +280,36 @@ function ManualBooking({
                   {formatInterviewDateTime(slot.startsAt)}
                 </option>
               ))}
-            </select>
-          </label>
+            </AdminSelect>
+          </Label>
         </div>
       )}
-      <label className="flex items-center gap-2 text-sm font-medium">
+      <Label className="flex items-center gap-2 text-sm font-medium">
         <input
           type="checkbox"
           checked={confirmed}
           onChange={({ target }) => setConfirmed(target.checked)}
         />
         Confirm this change
-      </label>
+      </Label>
       <div className="flex flex-wrap gap-2">
-        <button
+        <Button
+          variant="default"
+          size="sm"
           type="submit"
-          className={primary}
           disabled={busy || !confirmed || (selectAssignment && !validSelection)}
         >
           {title}
-        </button>
-        <button
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
           type="button"
-          className={secondary}
           disabled={busy}
           onClick={close}
         >
           Go back
-        </button>
+        </Button>
       </div>
     </form>
   );
@@ -331,7 +328,7 @@ function PreviewDetails({
 }) {
   return (
     <section
-      className="space-y-3 rounded border border-gray-300 p-4"
+      className="space-y-3 rounded border border-input p-4"
       aria-label="Draft interview schedule"
     >
       <h4 className="font-semibold">Draft interview schedule</h4>
@@ -341,17 +338,19 @@ function PreviewDetails({
         {preview.distinctPeople} people
       </p>
       {stale && (
-        <p className="text-sm font-medium text-red-700">
+        <p className="text-sm font-medium text-destructive">
           Scheduling inputs changed. Create a fresh preview before publishing.
         </p>
       )}
       {!preview.complete && (
-        <p className="text-sm font-medium text-red-700">
+        <p className="text-sm font-medium text-destructive">
           The search could not verify an optimal schedule. This draft cannot be
           published.
         </p>
       )}
-      {preview.calendar && <PreviewSchedule key={preview.id} calendar={preview.calendar} />}
+      {preview.calendar && (
+        <PreviewSchedule key={preview.id} calendar={preview.calendar} />
+      )}
       {!preview.calendar && preview.assignments.length > 0 && (
         <ul className="divide-y text-sm">
           {preview.assignments.map((assignment) => (
@@ -381,8 +380,9 @@ function PreviewDetails({
         </>
       )}
       <div className="flex flex-wrap gap-2">
-        <button
-          className={primary}
+        <Button
+          variant="default"
+          size="sm"
           type="button"
           disabled={busy || stale || !preview.complete}
           onClick={() =>
@@ -394,15 +394,16 @@ function PreviewDetails({
           }
         >
           Publish this preview
-        </button>
-        <button
-          className={secondary}
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
           type="button"
           disabled={busy}
           onClick={() => act({ action: "discard", previewId: preview.id })}
         >
           Discard preview
-        </button>
+        </Button>
       </div>
     </section>
   );
@@ -555,10 +556,9 @@ export default function ScheduleSection() {
     >
       <h3 className="text-lg font-semibold">Schedule</h3>
       {periods.length > 0 && (
-        <label className="block max-w-md space-y-1 text-sm font-medium">
+        <Label className="block max-w-md space-y-1 text-sm font-medium">
           Interview period
-          <select
-            className={selectClass}
+          <AdminSelect
             value={data?.periodId ?? ""}
             disabled={busy || loading}
             onChange={({ target }) => choosePeriod(target.value)}
@@ -569,14 +569,14 @@ export default function ScheduleSection() {
                 {period.isOpen ? "" : " (closed)"}
               </option>
             ))}
-          </select>
-        </label>
+          </AdminSelect>
+        </Label>
       )}
       {loading && <p role="status">Loading interview scheduling…</p>}
       {error && (
-        <p role="alert" className="text-sm font-medium text-red-700">
-          {error}
-        </p>
+        <Alert variant="destructive">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
       )}
       {message && (
         <p role="status" className="text-sm">
@@ -586,27 +586,29 @@ export default function ScheduleSection() {
       {!loading && !data && (
         <div className="space-y-2">
           {!error && (
-            <p className="text-sm text-gray-700">
+            <p className="text-sm text-foreground">
               Open an interview period before scheduling.
             </p>
           )}
-          <button
+          <Button
+            variant="outline"
+            size="sm"
             type="button"
-            className={secondary}
             onClick={() => {
               setError("");
               void load();
             }}
           >
             Refresh
-          </button>
+          </Button>
         </div>
       )}
       {data && !loading && (
         <>
           <div className="flex flex-wrap gap-2">
-            <button
-              className={primary}
+            <Button
+              variant="default"
+              size="sm"
               type="button"
               disabled={
                 busy ||
@@ -624,17 +626,19 @@ export default function ScheduleSection() {
               }
             >
               Create preview
-            </button>
-            <button
-              className={secondary}
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
               type="button"
               disabled={busy || loading || !openPeriod}
               onClick={() => setManual({ kind: "assign" })}
             >
               Assign interview
-            </button>
-            <button
-              className={secondary}
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
               type="button"
               disabled={busy}
               onClick={() => {
@@ -643,7 +647,7 @@ export default function ScheduleSection() {
               }}
             >
               Refresh
-            </button>
+            </Button>
           </div>
           {missing && openPeriod && (
             <div className="space-y-2 rounded border border-amber-300 bg-amber-50 p-4">
@@ -652,8 +656,9 @@ export default function ScheduleSection() {
                 {missing.interviewers} interviewers are missing availability.
               </p>
               <div className="flex flex-wrap gap-2">
-                <button
-                  className={primary}
+                <Button
+                  variant="default"
+                  size="sm"
                   type="button"
                   disabled={busy}
                   onClick={() =>
@@ -665,14 +670,15 @@ export default function ScheduleSection() {
                   }
                 >
                   Continue
-                </button>
-                <button
-                  className={secondary}
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
                   type="button"
                   onClick={() => setMissing(undefined)}
                 >
                   Cancel
-                </button>
+                </Button>
               </div>
             </div>
           )}
@@ -709,7 +715,7 @@ export default function ScheduleSection() {
             )}
           <h4 className="font-semibold">Published bookings</h4>
           {data.bookings.length === 0 && (
-            <p className="text-sm text-gray-700">
+            <p className="text-sm text-foreground">
               No interviews have been published.
             </p>
           )}
@@ -731,22 +737,24 @@ export default function ScheduleSection() {
                 </div>
                 {booking.status === "SCHEDULED" && (
                   <div className="flex flex-wrap gap-2">
-                    <button
-                      className={secondary}
+                    <Button
+                      variant="outline"
+                      size="sm"
                       type="button"
                       disabled={busy}
                       onClick={() => setManual({ kind: "move", booking })}
                     >
                       Move or reassign
-                    </button>
-                    <button
-                      className={secondary}
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
                       type="button"
                       disabled={busy}
                       onClick={() => setManual({ kind: "cancel", booking })}
                     >
                       Cancel booking
-                    </button>
+                    </Button>
                   </div>
                 )}
               </li>
@@ -771,8 +779,9 @@ export default function ScheduleSection() {
                         className="flex flex-wrap items-center gap-3 text-sm"
                       >
                         <span>{label}</span>
-                        <button
-                          className={secondary}
+                        <Button
+                          variant="outline"
+                          size="sm"
                           type="button"
                           disabled={busy}
                           onClick={() =>
@@ -784,7 +793,7 @@ export default function ScheduleSection() {
                           }
                         >
                           Reopen
-                        </button>
+                        </Button>
                       </div>
                     );
                   })}
