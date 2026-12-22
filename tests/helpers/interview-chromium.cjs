@@ -65,6 +65,7 @@ async function openChromium(binary) {
     origin,
     token,
     candidateName,
+    width = 1240,
     sessionName = "__Host-build-interview",
   }) {
     const { browserContextId } = await command("Target.createBrowserContext");
@@ -83,7 +84,7 @@ async function openChromium(binary) {
       timezoneId: "Pacific/Honolulu",
     });
     await send("Emulation.setDeviceMetricsOverride", {
-      width: 1240,
+      width,
       height: 900,
       deviceScaleFactor: 1,
       mobile: false,
@@ -160,7 +161,7 @@ async function openChromium(binary) {
     async close() {
       browser.kill("SIGTERM");
       await closed;
-      await rm(profile, { recursive: true, force: true });
+      await rm(profile, { recursive: true, force: true, maxRetries: 4, retryDelay: 100 });
     },
   };
 }

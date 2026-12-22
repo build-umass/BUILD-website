@@ -1,16 +1,20 @@
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useState, useEffect } from 'react';
 import { useSession, signIn, signOut } from 'next-auth/react';
 import type { GetServerSideProps } from 'next';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/router';
 import AtsPipeline from '../components/admin/AtsPipeline';
 import AtsSettings from '../components/admin/AtsSettings';
+import { AdminWorkspace, ComingSoon, WorkspaceOverview, adminHref, adminSection } from '../components/admin/AdminWorkspace';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { Switch } from '@/components/ui/switch';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { interviewsEnabled } from '../server/interview/feature';
 import { INTERVIEW_WRITE_HEADERS } from '../types/interview';
 
 const InterviewSettings = dynamic(() => import('../components/admin/InterviewSettings'));
 
-type AdminTab = 'pipeline' | 'ats-settings' | 'interview-settings' | 'waitlist' | 'sd' | 'pm';
 interface AdminProps { interviewEnabled: boolean }
 
 export const getServerSideProps: GetServerSideProps<AdminProps> = async () => ({
@@ -87,12 +91,18 @@ export default function AdminDashboard({ interviewEnabled }: AdminProps) {
   const router = useRouter();
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
-  const [showModal, setShowModal] = useState(true);
   const [isLoading, setIsLoading] = useState(false);
   const [data, setData] = useState<AdminData | null>(null);
+  const [dataLoading, setDataLoading] = useState(true);
   const [sdApplicationStatus, setSdApplicationStatus] = useState(false);
   const [pmApplicationStatus, setPmApplicationStatus] = useState(false);
-  const [activeTab, setActiveTab] = useState<AdminTab>('pipeline');
+  const [statusLoaded, setStatusLoaded] = useState(false);
+  const [statusSaving, setStatusSaving] = useState(false);
+  const [statusError, setStatusError] = useState('');
+  const section = adminSection(router.query.section, interviewEnabled);
+  const { view } = router.query;
+  const applicationView = view === 'sd' || view === 'pm' ? view : 'status';
+  const atsView = view === 'settings' ? 'settings' : 'pipeline';
   const [deleteModal, setDeleteModal] = useState<DeleteModalState>({
     isOpen: false,
     type: null,
@@ -102,15 +112,7 @@ export default function AdminDashboard({ interviewEnabled }: AdminProps) {
   });
   const [isDeleting, setIsDeleting] = useState(false);
 
-  useEffect(() => {
-    if (status === 'authenticated') {
-      setShowModal(false);
-      fetchData();
-      fetchApplicationStatus();
-    }
-  }, [status]);
-
-  const fetchData = async () => {
+  const fetchData = useCallback(async () => {
     try {
       const res = await fetch('/api/admin/data');
       if (res.ok) {
@@ -119,21 +121,30 @@ export default function AdminDashboard({ interviewEnabled }: AdminProps) {
       }
     } catch (error) {
       console.error('Error fetching data:', error);
+    } finally {
+      setDataLoading(false);
     }
-  };
+  }, []);
 
-  const fetchApplicationStatus = async () => {
+  const fetchApplicationStatus = useCallback(async () => {
     try {
       const res = await fetch('/api/admin/status');
-      if (res.ok) {
-        const data = await res.json();
-        setSdApplicationStatus(data.softwareDeveloper);
-        setPmApplicationStatus(data.productManager);
-      }
+      if (!res.ok) throw new Error('Could not load application status.');
+      const data = await res.json();
+      setSdApplicationStatus(data.softwareDeveloper);
+      setPmApplicationStatus(data.productManager);
+      setStatusLoaded(true);
     } catch (error) {
-      console.error('Error fetching status:', error);
+      setStatusError('Could not load application status.');
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    if (status === 'authenticated') {
+      void fetchData();
+      void fetchApplicationStatus();
+    }
+  }, [status, fetchData, fetchApplicationStatus]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -149,12 +160,13 @@ export default function AdminDashboard({ interviewEnabled }: AdminProps) {
 
     if (result?.error) {
       setError('Incorrect password');
-    } else {
-      setShowModal(false);
     }
   };
 
   const handleStatusToggle = async (role: 'software_developer' | 'product_manager') => {
+    if (!statusLoaded || statusSaving) return;
+    setStatusError('');
+    setStatusSaving(true);
     try {
       const currentStatus = role === 'software_developer' ? sdApplicationStatus : pmApplicationStatus;
       const res = await fetch('/api/admin/status', {
@@ -162,23 +174,16 @@ export default function AdminDashboard({ interviewEnabled }: AdminProps) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ role, isOpen: !currentStatus }),
       });
-      if (res.ok) {
-        const data = await res.json();
-        if (role === 'software_developer') {
-          setSdApplicationStatus(data.isOpen);
-          if (data.isOpen) {
-            setActiveTab('sd');
-          }
-        } else {
-          setPmApplicationStatus(data.isOpen);
-          if (data.isOpen) {
-            setActiveTab('pm');
-          }
-        }
-        fetchData();
-      }
-    } catch (error) {
-      console.error('Error updating status:', error);
+      if (!res.ok) throw new Error('Could not update application status.');
+      const { isOpen } = await res.json();
+      if (role === 'software_developer') setSdApplicationStatus(isOpen);
+      else setPmApplicationStatus(isOpen);
+      if (isOpen) void router.push(adminHref('applications', role === 'software_developer' ? 'sd' : 'pm'), undefined, { shallow: true });
+      void fetchData();
+    } catch {
+      setStatusError('Could not update application status.');
+    } finally {
+      setStatusSaving(false);
     }
   };
 
@@ -332,7 +337,7 @@ export default function AdminDashboard({ interviewEnabled }: AdminProps) {
       )}
 
       {/* Auth Modal */}
-      {showModal && status !== 'authenticated' && (
+      {status !== 'authenticated' && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
           <div className="bg-white rounded-lg shadow-2xl p-8 max-w-md w-full mx-4">
             <h2 className="text-2xl font-bold text-build-red-600 mb-6 text-center">
@@ -368,135 +373,273 @@ export default function AdminDashboard({ interviewEnabled }: AdminProps) {
         </div>
       )}
 
-      {/* Main Dashboard */}
       {status === 'authenticated' && (
-        <div className="max-w-7xl mx-auto px-4 py-8">
-          {/* Header */}
-          <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
-            <h1 className="text-4xl font-bold text-build-red-600">Admin Dashboard</h1>
-            <button
-              onClick={() => {
-                signOut({ redirect: false }).then(() => {
-                  router.push('/');
-                });
-              }}
-              className="px-6 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors"
+        <AdminWorkspace
+          section={section}
+          interviewEnabled={interviewEnabled}
+          onSignOut={() => {
+            void signOut({ redirect: false }).then(() => router.push('/'));
+          }}
+        >
+          {section === 'dashboard' && (
+            <WorkspaceOverview
+              softwareDevelopers={data?.softwareDevelopers.length}
+              productManagers={data?.productManagers.length}
+              waitlist={data?.waitlist.length}
+              loading={dataLoading}
+            />
+          )}
+          {section === 'applications' && (
+            <Tabs
+              value={applicationView}
+              onValueChange={(next) => void router.push(adminHref('applications', next), undefined, { shallow: true })}
             >
-              Sign Out
-            </button>
-          </div>
+              <TabsList aria-label="Application settings" className="h-auto max-w-full flex-wrap justify-start">
+                <TabsTrigger value="status">Status</TabsTrigger>
+                <TabsTrigger value="sd">Software Developers</TabsTrigger>
+                <TabsTrigger value="pm">Product Managers</TabsTrigger>
+              </TabsList>
+              <TabsContent value="status">
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Application Status</CardTitle>
+                  </CardHeader>
+                  <CardContent className="flex flex-col divide-y px-5 pb-3">
+                    {([
+                      { role: 'software_developer', label: 'Software Developer', open: sdApplicationStatus },
+                      { role: 'product_manager', label: 'Product Manager', open: pmApplicationStatus },
+                    ] as const).map(({ role, label, open }) => (
+                      <div key={role} className="flex flex-wrap items-center justify-between gap-3 py-4">
+                        <div className="flex items-center gap-3">
+                          <label htmlFor={`status-${role}`} className="text-sm font-medium">{label}</label>
+                          {statusLoaded && <Badge variant={open ? 'default' : 'secondary'}>{open ? 'Open' : 'Closed'}</Badge>}
+                        </div>
+                        <Switch
+                          id={`status-${role}`}
+                          checked={open}
+                          disabled={!statusLoaded || statusSaving}
+                          onCheckedChange={() => void handleStatusToggle(role)}
+                        />
+                      </div>
+                    ))}
+                    {statusError && <p role="alert" className="py-3 text-sm text-destructive">{statusError}</p>}
+                  </CardContent>
+                </Card>
+              </TabsContent>
+              <TabsContent value="sd">
+                <Card>
+                  <div className="p-6 space-y-6">
+                    {data?.softwareDevelopers && data.softwareDevelopers.length > 0 && (
+                      <div className="flex flex-wrap gap-3">
+                        <button
+                          onClick={() => exportToCSV(data.softwareDevelopers as unknown as Record<string, unknown>[], 'software-developers.csv')}
+                          className="px-4 py-2 bg-blue-600 text-white rounded-lg font-semibold hover:bg-blue-700 transition-colors"
+                        >
+                          Export CSV
+                        </button>
+                        <button
+                          onClick={() => openDeleteModal('software_developer', null, '', true)}
+                          className="px-4 py-2 bg-red-600 text-white rounded-lg font-semibold hover:bg-red-700 transition-colors"
+                        >
+                          Delete All
+                        </button>
+                      </div>
+                    )}
+                    {data?.softwareDevelopers.map((dev) => (
+                      <div key={dev.id} className="border border-gray-200 rounded-lg p-6 hover:shadow-lg transition-shadow relative">
+                        {/* Delete Button */}
+                        <button
+                          onClick={() => openDeleteModal('software_developer', dev.id, dev.fullName)}
+                          className="absolute top-4 right-4 text-red-500 hover:text-red-700 transition-colors p-2 rounded-lg hover:bg-red-50"
+                          title="Delete"
+                        >
+                          <TrashIcon />
+                        </button>
 
-          {/* Application Status Toggles */}
-          <div className="bg-white border-2 border-build-red-600 rounded-lg p-6 mb-8 shadow-lg">
-            <h2 className="text-xl font-bold text-gray-900 mb-4">Application Status</h2>
+                        <div className="flex justify-between items-start mb-4 pr-12">
+                          <div>
+                            <h3 className="text-xl font-bold text-build-red-600">{dev.fullName}</h3>
+                            <p className="text-gray-600">{dev.email}</p>
+                          </div>
+                          <span className="px-3 py-1 bg-blue-100 text-blue-800 rounded-full text-sm font-medium">
+                            Class of {dev.graduatingYear}
+                          </span>
+                        </div>
 
-            {/* Software Developer Toggle */}
-            <div className="flex justify-between items-center mb-4 pb-4 border-b border-gray-200">
-              <div>
-                <h3 className="text-lg font-semibold text-gray-800 mb-1">Software Developer</h3>
-                <p className="text-gray-600">
-                  Applications are currently{' '}
-                  <span className={sdApplicationStatus ? 'text-green-600 font-bold' : 'text-red-600 font-bold'}>
-                    {sdApplicationStatus ? 'OPEN' : 'CLOSED'}
-                  </span>
-                </p>
-              </div>
-              <button
-                onClick={() => handleStatusToggle('software_developer')}
-                className={`relative inline-flex h-12 w-24 items-center rounded-full transition-colors ${
-                  sdApplicationStatus ? 'bg-green-500' : 'bg-gray-300'
-                }`}
-              >
-                <span
-                  className={`inline-block h-10 w-10 transform rounded-full bg-white shadow-lg transition-transform ${
-                    sdApplicationStatus ? 'translate-x-12' : 'translate-x-1'
-                  }`}
-                />
-              </button>
-            </div>
+                        {/* Previously Applied Info */}
+                        {dev.previouslyApplied && (
+                          <div className="mb-4 p-3 bg-yellow-50 border border-yellow-200 rounded-lg">
+                            <span className="text-yellow-800 font-medium">
+                              Previously Applied: Yes
+                              {dev.previousApplicationDate && (
+                                <span className="ml-2">({dev.previousApplicationDate})</span>
+                              )}
+                            </span>
+                          </div>
+                        )}
 
-            {/* Product Manager Toggle */}
-            <div className="flex justify-between items-center">
-              <div>
-                <h3 className="text-lg font-semibold text-gray-800 mb-1">Product Manager</h3>
-                <p className="text-gray-600">
-                  Applications are currently{' '}
-                  <span className={pmApplicationStatus ? 'text-green-600 font-bold' : 'text-red-600 font-bold'}>
-                    {pmApplicationStatus ? 'OPEN' : 'CLOSED'}
-                  </span>
-                </p>
-              </div>
-              <button
-                onClick={() => handleStatusToggle('product_manager')}
-                className={`relative inline-flex h-12 w-24 items-center rounded-full transition-colors ${
-                  pmApplicationStatus ? 'bg-green-500' : 'bg-gray-300'
-                }`}
-              >
-                <span
-                  className={`inline-block h-10 w-10 transform rounded-full bg-white shadow-lg transition-transform ${
-                    pmApplicationStatus ? 'translate-x-12' : 'translate-x-1'
-                  }`}
-                />
-              </button>
-            </div>
-          </div>
+                        <div className="grid grid-cols-2 gap-4 mb-4">
+                          <div>
+                            <span className="font-semibold">Major(s):</span> {dev.majors}
+                          </div>
+                          {dev.minors && (
+                            <div>
+                              <span className="font-semibold">Minor(s):</span> {dev.minors}
+                            </div>
+                          )}
+                          <div>
+                            <span className="font-semibold">Hours/Week:</span> {dev.hoursPerWeek}
+                          </div>
+                          {dev.github && (
+                            <div>
+                              <span className="font-semibold">GitHub:</span>{' '}
+                              <a href={dev.github} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">
+                                {dev.github}
+                              </a>
+                            </div>
+                          )}
+                          {dev.linkedIn && (
+                            <div>
+                              <span className="font-semibold">LinkedIn:</span>{' '}
+                              <a href={dev.linkedIn} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">
+                                {dev.linkedIn}
+                              </a>
+                            </div>
+                          )}
+                          <div>
+                            <span className="font-semibold">Resume:</span>{' '}
+                            <a href={dev.resumeLink} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">
+                              View
+                            </a>
+                          </div>
+                        </div>
+                        <div className="space-y-3">
+                          <div>
+                            <h4 className="font-semibold text-build-red-600 mb-1">Why BUILD?</h4>
+                            <p className="text-gray-700 whitespace-pre-wrap">{dev.whyBuild}</p>
+                          </div>
+                          <div>
+                            <h4 className="font-semibold text-build-red-600 mb-1">Project Experience</h4>
+                            <p className="text-gray-700 whitespace-pre-wrap">{dev.projectExperience}</p>
+                          </div>
+                          <div>
+                            <h4 className="font-semibold text-build-red-600 mb-1">Technology to Learn</h4>
+                            <p className="text-gray-700 whitespace-pre-wrap">{dev.technologyToLearn}</p>
+                          </div>
+                        </div>
+                        <div className="mt-4 text-sm text-gray-500">
+                          Applied: {new Date(dev.createdAt).toLocaleDateString()}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </Card>
+              </TabsContent>
+              <TabsContent value="pm">
+                <Card>
+                  <div className="p-6 space-y-6">
+                    {data?.productManagers && data.productManagers.length > 0 && (
+                      <div className="flex flex-wrap gap-3">
+                        <button
+                          onClick={() => exportToCSV(data.productManagers as unknown as Record<string, unknown>[], 'product-managers.csv')}
+                          className="px-4 py-2 bg-blue-600 text-white rounded-lg font-semibold hover:bg-blue-700 transition-colors"
+                        >
+                          Export CSV
+                        </button>
+                        <button
+                          onClick={() => openDeleteModal('product_manager', null, '', true)}
+                          className="px-4 py-2 bg-red-600 text-white rounded-lg font-semibold hover:bg-red-700 transition-colors"
+                        >
+                          Delete All
+                        </button>
+                      </div>
+                    )}
+                    {data?.productManagers.map((pm) => (
+                      <div key={pm.id} className="border border-gray-200 rounded-lg p-6 hover:shadow-lg transition-shadow relative">
+                        {/* Delete Button */}
+                        <button
+                          onClick={() => openDeleteModal('product_manager', pm.id, pm.fullName)}
+                          className="absolute top-4 right-4 text-red-500 hover:text-red-700 transition-colors p-2 rounded-lg hover:bg-red-50"
+                          title="Delete"
+                        >
+                          <TrashIcon />
+                        </button>
 
-          {/* Tabs */}
-          <div className="mb-6 border-b-2 border-gray-200">
-            <div className="flex flex-wrap gap-x-6 gap-y-2">
-              {([
-                { tab: 'pipeline', label: 'Pipeline' },
-                { tab: 'ats-settings', label: 'ATS settings' },
-                ...(interviewEnabled ? [{ tab: 'interview-settings', label: 'Interview Settings' } as const] : []),
-              ] as const).map(({ tab, label }) => (
-                <button
-                  key={tab}
-                  onClick={() => setActiveTab(tab)}
-                  className={`shrink-0 pb-4 px-2 font-semibold transition-colors ${activeTab === tab ? 'text-build-red-600 border-b-4 border-build-red-600' : 'text-gray-500 hover:text-gray-700'}`}
-                >
-                  {label}
-                </button>
-              ))}
-              <button
-                onClick={() => setActiveTab('waitlist')}
-                className={`pb-4 px-2 font-semibold transition-colors ${
-                  activeTab === 'waitlist'
-                    ? 'text-build-red-600 border-b-4 border-build-red-600'
-                    : 'text-gray-500 hover:text-gray-700'
-                }`}
-              >
-                Waitlist ({data?.waitlist.length || 0})
-              </button>
-              <button
-                onClick={() => setActiveTab('sd')}
-                className={`pb-4 px-2 font-semibold transition-colors ${
-                  activeTab === 'sd'
-                    ? 'text-build-red-600 border-b-4 border-build-red-600'
-                    : 'text-gray-500 hover:text-gray-700'
-                }`}
-              >
-                Software Developers ({data?.softwareDevelopers.length || 0})
-              </button>
-              <button
-                onClick={() => setActiveTab('pm')}
-                className={`pb-4 px-2 font-semibold transition-colors ${
-                  activeTab === 'pm'
-                    ? 'text-build-red-600 border-b-4 border-build-red-600'
-                    : 'text-gray-500 hover:text-gray-700'
-                }`}
-              >
-                Product Managers ({data?.productManagers.length || 0})
-              </button>
-            </div>
-          </div>
+                        <div className="flex justify-between items-start mb-4 pr-12">
+                          <div>
+                            <h3 className="text-xl font-bold text-build-red-600">{pm.fullName}</h3>
+                            <p className="text-gray-600">{pm.email}</p>
+                          </div>
+                          <span className="px-3 py-1 bg-green-100 text-green-800 rounded-full text-sm font-medium">
+                            Class of {pm.graduatingYear}
+                          </span>
+                        </div>
 
-          {/* Content */}
-          <div className="bg-white rounded-lg shadow-lg overflow-hidden">
-            {activeTab === 'pipeline' && <AtsPipeline interviewEnabled={interviewEnabled} />}
-            {activeTab === 'ats-settings' && <AtsSettings interviewEnabled={interviewEnabled} />}
-            {interviewEnabled && activeTab === 'interview-settings' && <InterviewSettings />}
-            {/* Waitlist Tab */}
-            {activeTab === 'waitlist' && (
+                        {/* Previously Applied Info */}
+                        {pm.previouslyApplied && (
+                          <div className="mb-4 p-3 bg-yellow-50 border border-yellow-200 rounded-lg">
+                            <span className="text-yellow-800 font-medium">
+                              Previously Applied: Yes
+                              {pm.previousApplicationDate && (
+                                <span className="ml-2">({pm.previousApplicationDate})</span>
+                              )}
+                            </span>
+                          </div>
+                        )}
+
+                        <div className="grid grid-cols-2 gap-4 mb-4">
+                          <div>
+                            <span className="font-semibold">Major(s):</span> {pm.majors}
+                          </div>
+                          {pm.minors && (
+                            <div>
+                              <span className="font-semibold">Minor(s):</span> {pm.minors}
+                            </div>
+                          )}
+                          <div>
+                            <span className="font-semibold">Hours/Week:</span> {pm.hoursPerWeek}
+                          </div>
+                          {pm.linkedIn && (
+                            <div>
+                              <span className="font-semibold">LinkedIn:</span>{' '}
+                              <a href={pm.linkedIn} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">
+                                {pm.linkedIn}
+                              </a>
+                            </div>
+                          )}
+                          <div>
+                            <span className="font-semibold">Resume:</span>{' '}
+                            <a href={pm.resumeLink} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">
+                              View
+                            </a>
+                          </div>
+                        </div>
+                        <div className="space-y-3">
+                          <div>
+                            <h4 className="font-semibold text-build-red-600 mb-1">Why BUILD?</h4>
+                            <p className="text-gray-700 whitespace-pre-wrap">{pm.whyBuild}</p>
+                          </div>
+                          <div>
+                            <h4 className="font-semibold text-build-red-600 mb-1">Leadership Experience</h4>
+                            <p className="text-gray-700 whitespace-pre-wrap">{pm.leadershipExperience}</p>
+                          </div>
+                          <div>
+                            <h4 className="font-semibold text-build-red-600 mb-1">Exciting Technology</h4>
+                            <p className="text-gray-700 whitespace-pre-wrap">{pm.excitingTechnology}</p>
+                          </div>
+                        </div>
+                        <div className="mt-4 text-sm text-gray-500">
+                          Applied: {new Date(pm.createdAt).toLocaleDateString()}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </Card>
+              </TabsContent>
+            </Tabs>
+          )}
+          {section === 'waitlist' && (
+            <Card className="overflow-hidden">
               <div>
                 <div className="overflow-x-auto">
                   <table className="min-w-full">
@@ -541,219 +684,30 @@ export default function AdminDashboard({ interviewEnabled }: AdminProps) {
                   </div>
                 )}
               </div>
-            )}
-
-            {/* Software Developers Tab */}
-            {activeTab === 'sd' && (
-              <div className="p-6 space-y-6">
-                {data?.softwareDevelopers && data.softwareDevelopers.length > 0 && (
-                  <div className="flex space-x-4">
-                    <button
-                      onClick={() => exportToCSV(data.softwareDevelopers as unknown as Record<string, unknown>[], 'software-developers.csv')}
-                      className="px-4 py-2 bg-blue-600 text-white rounded-lg font-semibold hover:bg-blue-700 transition-colors"
-                    >
-                      Export CSV
-                    </button>
-                    <button
-                      onClick={() => openDeleteModal('software_developer', null, '', true)}
-                      className="px-4 py-2 bg-red-600 text-white rounded-lg font-semibold hover:bg-red-700 transition-colors"
-                    >
-                      Delete All
-                    </button>
-                  </div>
-                )}
-                {data?.softwareDevelopers.map((dev) => (
-                  <div key={dev.id} className="border border-gray-200 rounded-lg p-6 hover:shadow-lg transition-shadow relative">
-                    {/* Delete Button */}
-                    <button
-                      onClick={() => openDeleteModal('software_developer', dev.id, dev.fullName)}
-                      className="absolute top-4 right-4 text-red-500 hover:text-red-700 transition-colors p-2 rounded-lg hover:bg-red-50"
-                      title="Delete"
-                    >
-                      <TrashIcon />
-                    </button>
-
-                    <div className="flex justify-between items-start mb-4 pr-12">
-                      <div>
-                        <h3 className="text-xl font-bold text-build-red-600">{dev.fullName}</h3>
-                        <p className="text-gray-600">{dev.email}</p>
-                      </div>
-                      <span className="px-3 py-1 bg-blue-100 text-blue-800 rounded-full text-sm font-medium">
-                        Class of {dev.graduatingYear}
-                      </span>
-                    </div>
-
-                    {/* Previously Applied Info */}
-                    {dev.previouslyApplied && (
-                      <div className="mb-4 p-3 bg-yellow-50 border border-yellow-200 rounded-lg">
-                        <span className="text-yellow-800 font-medium">
-                          Previously Applied: Yes
-                          {dev.previousApplicationDate && (
-                            <span className="ml-2">({dev.previousApplicationDate})</span>
-                          )}
-                        </span>
-                      </div>
-                    )}
-
-                    <div className="grid grid-cols-2 gap-4 mb-4">
-                      <div>
-                        <span className="font-semibold">Major(s):</span> {dev.majors}
-                      </div>
-                      {dev.minors && (
-                        <div>
-                          <span className="font-semibold">Minor(s):</span> {dev.minors}
-                        </div>
-                      )}
-                      <div>
-                        <span className="font-semibold">Hours/Week:</span> {dev.hoursPerWeek}
-                      </div>
-                      {dev.github && (
-                        <div>
-                          <span className="font-semibold">GitHub:</span>{' '}
-                          <a href={dev.github} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">
-                            {dev.github}
-                          </a>
-                        </div>
-                      )}
-                      {dev.linkedIn && (
-                        <div>
-                          <span className="font-semibold">LinkedIn:</span>{' '}
-                          <a href={dev.linkedIn} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">
-                            {dev.linkedIn}
-                          </a>
-                        </div>
-                      )}
-                      <div>
-                        <span className="font-semibold">Resume:</span>{' '}
-                        <a href={dev.resumeLink} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">
-                          View
-                        </a>
-                      </div>
-                    </div>
-                    <div className="space-y-3">
-                      <div>
-                        <h4 className="font-semibold text-build-red-600 mb-1">Why BUILD?</h4>
-                        <p className="text-gray-700 whitespace-pre-wrap">{dev.whyBuild}</p>
-                      </div>
-                      <div>
-                        <h4 className="font-semibold text-build-red-600 mb-1">Project Experience</h4>
-                        <p className="text-gray-700 whitespace-pre-wrap">{dev.projectExperience}</p>
-                      </div>
-                      <div>
-                        <h4 className="font-semibold text-build-red-600 mb-1">Technology to Learn</h4>
-                        <p className="text-gray-700 whitespace-pre-wrap">{dev.technologyToLearn}</p>
-                      </div>
-                    </div>
-                    <div className="mt-4 text-sm text-gray-500">
-                      Applied: {new Date(dev.createdAt).toLocaleDateString()}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {/* Product Managers Tab */}
-            {activeTab === 'pm' && (
-              <div className="p-6 space-y-6">
-                {data?.productManagers && data.productManagers.length > 0 && (
-                  <div className="flex space-x-4">
-                    <button
-                      onClick={() => exportToCSV(data.productManagers as unknown as Record<string, unknown>[], 'product-managers.csv')}
-                      className="px-4 py-2 bg-blue-600 text-white rounded-lg font-semibold hover:bg-blue-700 transition-colors"
-                    >
-                      Export CSV
-                    </button>
-                    <button
-                      onClick={() => openDeleteModal('product_manager', null, '', true)}
-                      className="px-4 py-2 bg-red-600 text-white rounded-lg font-semibold hover:bg-red-700 transition-colors"
-                    >
-                      Delete All
-                    </button>
-                  </div>
-                )}
-                {data?.productManagers.map((pm) => (
-                  <div key={pm.id} className="border border-gray-200 rounded-lg p-6 hover:shadow-lg transition-shadow relative">
-                    {/* Delete Button */}
-                    <button
-                      onClick={() => openDeleteModal('product_manager', pm.id, pm.fullName)}
-                      className="absolute top-4 right-4 text-red-500 hover:text-red-700 transition-colors p-2 rounded-lg hover:bg-red-50"
-                      title="Delete"
-                    >
-                      <TrashIcon />
-                    </button>
-
-                    <div className="flex justify-between items-start mb-4 pr-12">
-                      <div>
-                        <h3 className="text-xl font-bold text-build-red-600">{pm.fullName}</h3>
-                        <p className="text-gray-600">{pm.email}</p>
-                      </div>
-                      <span className="px-3 py-1 bg-green-100 text-green-800 rounded-full text-sm font-medium">
-                        Class of {pm.graduatingYear}
-                      </span>
-                    </div>
-
-                    {/* Previously Applied Info */}
-                    {pm.previouslyApplied && (
-                      <div className="mb-4 p-3 bg-yellow-50 border border-yellow-200 rounded-lg">
-                        <span className="text-yellow-800 font-medium">
-                          Previously Applied: Yes
-                          {pm.previousApplicationDate && (
-                            <span className="ml-2">({pm.previousApplicationDate})</span>
-                          )}
-                        </span>
-                      </div>
-                    )}
-
-                    <div className="grid grid-cols-2 gap-4 mb-4">
-                      <div>
-                        <span className="font-semibold">Major(s):</span> {pm.majors}
-                      </div>
-                      {pm.minors && (
-                        <div>
-                          <span className="font-semibold">Minor(s):</span> {pm.minors}
-                        </div>
-                      )}
-                      <div>
-                        <span className="font-semibold">Hours/Week:</span> {pm.hoursPerWeek}
-                      </div>
-                      {pm.linkedIn && (
-                        <div>
-                          <span className="font-semibold">LinkedIn:</span>{' '}
-                          <a href={pm.linkedIn} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">
-                            {pm.linkedIn}
-                          </a>
-                        </div>
-                      )}
-                      <div>
-                        <span className="font-semibold">Resume:</span>{' '}
-                        <a href={pm.resumeLink} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">
-                          View
-                        </a>
-                      </div>
-                    </div>
-                    <div className="space-y-3">
-                      <div>
-                        <h4 className="font-semibold text-build-red-600 mb-1">Why BUILD?</h4>
-                        <p className="text-gray-700 whitespace-pre-wrap">{pm.whyBuild}</p>
-                      </div>
-                      <div>
-                        <h4 className="font-semibold text-build-red-600 mb-1">Leadership Experience</h4>
-                        <p className="text-gray-700 whitespace-pre-wrap">{pm.leadershipExperience}</p>
-                      </div>
-                      <div>
-                        <h4 className="font-semibold text-build-red-600 mb-1">Exciting Technology</h4>
-                        <p className="text-gray-700 whitespace-pre-wrap">{pm.excitingTechnology}</p>
-                      </div>
-                    </div>
-                    <div className="mt-4 text-sm text-gray-500">
-                      Applied: {new Date(pm.createdAt).toLocaleDateString()}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
+            </Card>
+          )}
+          {section === 'ats' && (
+            <Tabs
+              value={atsView}
+              onValueChange={(next) => void router.push(adminHref('ats', next), undefined, { shallow: true })}
+            >
+              <TabsList aria-label="ATS">
+                <TabsTrigger value="pipeline">Pipeline</TabsTrigger>
+                <TabsTrigger value="settings">ATS settings</TabsTrigger>
+              </TabsList>
+              <TabsContent value="pipeline">
+                <Card><AtsPipeline interviewEnabled={interviewEnabled} /></Card>
+              </TabsContent>
+              <TabsContent value="settings">
+                <Card><AtsSettings interviewEnabled={interviewEnabled} /></Card>
+              </TabsContent>
+            </Tabs>
+          )}
+          {section === 'interviews' && interviewEnabled && (
+            <Card><InterviewSettings /></Card>
+          )}
+          {(section === 'budget' || section === 'attendance') && <ComingSoon section={section} />}
+        </AdminWorkspace>
       )}
     </div>
   );
