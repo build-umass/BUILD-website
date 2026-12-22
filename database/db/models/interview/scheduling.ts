@@ -7,6 +7,7 @@ import type {
 } from "../../../../src/types/interview";
 
 const DEFAULT_MAX_STATES = 1_000;
+const MAX_BALANCING_DISPLACEMENTS = 1_000;
 
 interface MatchEdge {
   right: number;
@@ -371,7 +372,11 @@ function bookingCalendar(conflicts: Record<MatchResource, ResourceConflicts>) {
     for (const resource of resources) occupied[resource].set(edge[resource], left);
   }
 
-  return { findConflict, reserve, size: () => occupied.right.size };
+  function release(edge: MatchEdge) {
+    for (const resource of resources) occupied[resource].delete(edge[resource]);
+  }
+
+  return { findConflict, reserve, release, size: () => occupied.right.size };
 }
 
 function repairMatching(
@@ -523,6 +528,131 @@ function solveComponent(
   return { best, complete: true };
 }
 
+function balanceInterviewerWorkload(
+  graph: readonly ApplicationEdges[],
+  matching: Map<string, MatchEdge>,
+  windows: readonly BookingWindow[],
+  conflicts: Record<MatchResource, ResourceConflicts>,
+  fixedBookings: SchedulingSnapshot["fixedBookings"],
+) {
+  const bookings = graph.flatMap(({ application: { participationId }, edges }) => {
+    const match = matching.get(participationId);
+    return match ? [{ participationId, edges, match }] : [];
+  });
+  const calendar = bookingCalendar(conflicts);
+  const interviewers = new Set(windows.map(({ interviewerId }) => interviewerId));
+  const workloads = new Map<string, number>();
+  const interviewerOf = (edge: MatchEdge) => windows[edge.right].interviewerId;
+  const workload = (interviewer: string) => workloads.get(interviewer) ?? 0;
+  for (const { interviewerId } of fixedBookings) {
+    workloads.set(interviewerId, workload(interviewerId) + 1);
+  }
+  bookings.forEach(({ match }, index) => {
+    calendar.reserve(match, index);
+    const interviewer = interviewerOf(match);
+    workloads.set(interviewer, workload(interviewer) + 1);
+  });
+
+  let displacementsRemaining = MAX_BALANCING_DISPLACEMENTS;
+
+  // The caller releases the booking before a transfer and restores it on failure.
+  // The source loses one booking and the final recipient gains one. Any
+  // intervening interviewer keeps their count by exchanging two bookings.
+  function transfer(
+    index: number,
+    recipientLimit: number,
+    visited: Set<string>,
+    allowDisplacement: boolean,
+  ): string | undefined {
+    const booking = bookings[index];
+
+    let next: MatchEdge | undefined;
+    let lowestWorkload = recipientLimit;
+    for (const edge of booking.edges) {
+      const interviewer = interviewerOf(edge);
+      const load = workload(interviewer);
+      if (
+        load >= lowestWorkload ||
+        visited.has(interviewer) ||
+        calendar.findConflict(edge)
+      ) continue;
+      next = edge;
+      lowestWorkload = load;
+    }
+    if (next) {
+      booking.match = next;
+      calendar.reserve(next, index);
+      return interviewerOf(next);
+    }
+
+    if (allowDisplacement) {
+      for (const edge of booking.edges) {
+        if (displacementsRemaining === 0) break;
+        const interviewer = interviewerOf(edge);
+        if (visited.has(interviewer)) continue;
+        const collision = calendar.findConflict(edge);
+        if (collision?.resource === "personSlot") continue;
+        const candidates = collision ? [collision.other] : bookings.keys();
+        for (const other of candidates) {
+          const displaced = bookings[other].match;
+          if (interviewerOf(displaced) !== interviewer) continue;
+          if (displacementsRemaining === 0) break;
+          displacementsRemaining--;
+          calendar.release(displaced);
+          if (calendar.findConflict(edge)) {
+            calendar.reserve(displaced, other);
+            continue;
+          }
+
+          // Hold the new slot while relocating the displaced booking.
+          calendar.reserve(edge, index);
+          visited.add(interviewer);
+          const recipient = transfer(other, recipientLimit, visited, true);
+          visited.delete(interviewer);
+          if (recipient !== undefined) {
+            booking.match = edge;
+            return recipient;
+          }
+          calendar.release(edge);
+          calendar.reserve(displaced, other);
+        }
+      }
+    }
+  }
+
+  function improve(allowDisplacement: boolean) {
+    let improved = false;
+    const minimum = Math.min(...Array.from(interviewers, workload));
+    bookings.forEach(({ match }, index) => {
+      const source = interviewerOf(match);
+      const load = workload(source);
+      if (load - minimum < 2) return;
+      calendar.release(match);
+      const recipient = transfer(
+        index,
+        load - 1,
+        new Set([source]),
+        allowDisplacement,
+      );
+      if (recipient === undefined) {
+        calendar.reserve(match, index);
+        return;
+      }
+      workloads.set(source, load - 1);
+      workloads.set(recipient, workload(recipient) + 1);
+      improved = true;
+    });
+    return improved;
+  }
+
+  // A transfer runs only when it reduces the sum of squared booking counts.
+  while (improve(false) || (displacementsRemaining > 0 && improve(true))) {
+    // Start with direct moves again after every successful round.
+  }
+
+  for (const { participationId, match } of bookings) matching.set(participationId, match);
+}
+
 export function scheduleInterviews(
   snapshot: SchedulingSnapshot,
   { now, maxStates = DEFAULT_MAX_STATES }: { now: Date; maxStates?: number },
@@ -540,28 +670,37 @@ export function scheduleInterviews(
     id, { start: Date.parse(startsAt), end: Date.parse(endsAt) },
   ]));
   const windows = options.map(({ slotId, interviewerId }) => ({ ...bySlot.get(slotId)!, interviewerId }));
-  const matchedByApplication = new Map<
-    string,
-    { interviewerId: string; slotId: string }
-  >();
+  const matchedByApplication = new Map<string, MatchEdge>();
   const incomplete = new Set<string>();
   const budget = { remaining: maxStates };
 
   for (const component of findComponents(graph, conflicts)) {
     const { best, complete } = solveComponent(component, budget, conflicts, windows);
     component.forEach(
-      ({ application: { participationId, personId } }, left) => {
+      ({ application: { participationId } }, left) => {
         if (!complete) incomplete.add(participationId);
         const edge = best[left];
-        if (!edge) return;
-        const assignment = options[edge.right];
-        matchedByApplication.set(participationId, assignment);
-        occupy(occupiedPeople, personId, assignment.slotId);
+        if (edge) matchedByApplication.set(participationId, edge);
       },
     );
   }
 
+  balanceInterviewerWorkload(
+    graph,
+    matchedByApplication,
+    windows,
+    conflicts,
+    snapshot.fixedBookings,
+  );
+
   const assignments: SchedulingResult["assignments"] = [];
+  for (const { application: { participationId, personId } } of graph) {
+    const edge = matchedByApplication.get(participationId);
+    if (!edge) continue;
+    const assignment = options[edge.right];
+    assignments.push({ participationId, ...assignment });
+    occupy(occupiedPeople, personId, assignment.slotId);
+  }
   const unscheduled: SchedulingResult["unscheduled"] = [];
   for (const {
     application: { participationId, personId },
@@ -569,11 +708,7 @@ export function scheduleInterviews(
     edges,
     unavailableReason,
   } of graph) {
-    const assignment = matchedByApplication.get(participationId);
-    if (assignment) {
-      assignments.push({ participationId, ...assignment });
-      continue;
-    }
+    if (matchedByApplication.has(participationId)) continue;
 
     let reason = unavailableReason;
     if (!reason) {
