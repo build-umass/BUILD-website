@@ -2,24 +2,24 @@
 input: <in-memory>
 input_stage: provided JSON (normal graph.json is post-build)
 effective_directed: <direct-call>
-nodes: 478
-raw_edges: 736
-valid_candidate_edges: 583
+nodes: 1313
+raw_edges: 3144
+valid_candidate_edges: 2647
 missing_endpoint_edges: 0
-dangling_endpoint_edges: 153
+dangling_endpoint_edges: 497
 self_loop_edges: 0
 exact_duplicate_edges: 0
-directed_unique_endpoint_pairs: 580
-directed_same_endpoint_collapsed_edges: 3
-undirected_unique_endpoint_pairs: 580
-undirected_same_endpoint_collapsed_edges: 3
-same_endpoint_group_count: 3
-relation_variant_groups: 1
+directed_unique_endpoint_pairs: 2641
+directed_same_endpoint_collapsed_edges: 6
+undirected_unique_endpoint_pairs: 2638
+undirected_same_endpoint_collapsed_edges: 9
+same_endpoint_group_count: 6
+relation_variant_groups: 2
 source_file_variant_groups: 1
-source_location_variant_groups: 1
+source_location_variant_groups: 3
 context_variant_groups: 0
 post_build_graph_type: Graph
-post_build_edges: 582
+post_build_edges: 2632
 producer_suppression_sites: 58
 producer_suppression_examples:
   - L1865 seen_dyn_pairs arity=unknown
@@ -31,7 +31,9 @@ producer_suppression_examples:
   - L4487 seen_dyn_import_pairs arity=2
   - L4488 seen_static_ref_pairs arity=3
 examples:
-  - database_db_models_ats_email -> src_types_ats edges=2 relations=['imports_from'] locations=['L5', 'L6'] contexts=['import']
-  - database_db_models_ats_email -> database_db_models_ats_email_hasvalidplaceholders edges=2 relations=['contains', 'indirect_call'] locations=['L26', 'L44'] contexts=['', 'argument']
-  - public_images_logo_liberty_mutual_image -> public_images_logo_liberty_mutual_liberty_mutual edges=2 relations=['references'] locations=[''] contexts=['']
+  - agents_skills_shadcn_scripts_showcase_coverage -> agents_skills_shadcn_scripts_showcase_coverage_walk edges=2 relations=['contains', 'indirect_call'] locations=['L20', 'L37'] contexts=['', 'argument']
+  - database_db_models_ats_email -> src_types_ats edges=2 relations=['imports_from'] locations=['L6', 'L7'] contexts=['import']
+  - database_db_models_interview_availability -> database_db_models_interview_availability_distinct edges=2 relations=['contains', 'indirect_call'] locations=['L24', 'L29'] contexts=['', 'argument']
+  - database_db_models_interview_booking_data -> database_db_models_interview_booking_data_linkedapplication edges=2 relations=['contains'] locations=['L31', 'L35'] contexts=['']
+  - src_components_admin_adminworkspace -> src_components_admin_adminworkspace_adminsection edges=2 relations=['contains'] locations=['L42', 'L44'] contexts=['']
 note: normal graph.json is post-build; raw producer loss must be measured earlier.

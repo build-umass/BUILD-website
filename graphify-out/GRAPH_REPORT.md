@@ -1,38 +1,77 @@
-# Graph Report - BUILD-website  (2026-12-22)
+# Graph Report - /Users/alanachilles/Documents/GitHub/BUILD-website  (2026-12-22)
 
 ## Corpus Check
-- 160 files · ~760,127 words
-- Verdict: corpus is large enough that graph structure adds value.
+- Large corpus: 260 files · ~810,072 words. Semantic extraction will be expensive (many Claude tokens). Consider running on a subfolder.
 
 ## Summary
-- 1128 nodes · 2167 edges · 171 communities (66 shown, 105 thin omitted)
-- Extraction: 99% EXTRACTED · 1% INFERRED · 0% AMBIGUOUS · INFERRED: 11 edges (avg confidence: 0.76)
+- 1313 nodes · 2632 edges · 123 communities (80 shown, 43 thin omitted)
+- Extraction: 99% EXTRACTED · 1% INFERRED · 0% AMBIGUOUS · INFERRED: 17 edges (avg confidence: 0.69)
 - Token cost: 0 input · 0 output
 
-## Graph Freshness
-- Built from commit: `a5b14722`
-- Run `git rev-parse HEAD` and compare to check if the graph is stale.
-- Run `graphify update .` after code changes (no API cost).
-
 ## Community Hubs (Navigation)
-- [[_COMMUNITY_ATS Pipeline and Candidate Profiles|ATS Pipeline and Candidate Profiles]]
-- [[_COMMUNITY_Authentication and Application APIs|Authentication and Application APIs]]
-- [[_COMMUNITY_Documented Stack and Branding|Documented Stack and Branding]]
-- [[_COMMUNITY_Build Scripts and Tooling|Build Scripts and Tooling]]
-- [[_COMMUNITY_ATS Email Delivery|ATS Email Delivery]]
-- [[_COMMUNITY_Responsive Navigation|Responsive Navigation]]
-- [[_COMMUNITY_Shared Layout and Public Pages|Shared Layout and Public Pages]]
-- [[_COMMUNITY_TypeScript Compiler Settings|TypeScript Compiler Settings]]
-- [[_COMMUNITY_Documented Stack and Branding|Documented Stack and Branding]]
-- [[_COMMUNITY_Documented Application Management|Documented Application Management]]
 - [[_COMMUNITY_Application Landing Components|Application Landing Components]]
-- [[_COMMUNITY_Runtime Package Dependencies|Runtime Package Dependencies]]
+- [[_COMMUNITY_ATS Email Delivery|ATS Email Delivery]]
+- [[_COMMUNITY_admin.tsx|admin.tsx]]
+- [[_COMMUNITY_pinnedForm|pinnedForm]]
 - [[_COMMUNITY_Project Portfolio Components|Project Portfolio Components]]
-- [[_COMMUNITY_Graphify knowledge graph|Graphify knowledge graph]]
-- [[_COMMUNITY_Application Confirmation|Application Confirmation]]
-- [[_COMMUNITY_Documented Stack and Branding|Documented Stack and Branding]]
+- [[_COMMUNITY_Interview Controls|Interview Controls]]
+- [[_COMMUNITY_Responsive Navigation|Responsive Navigation]]
+- [[_COMMUNITY_Interview Documentation|Interview Documentation]]
+- [[_COMMUNITY_Shared Layout and Public Pages|Shared Layout and Public Pages]]
+- [[_COMMUNITY_rubrics.ts|rubrics.ts]]
+- [[_COMMUNITY_ATS Pipeline and Candidate Profiles|ATS Pipeline and Candidate Profiles]]
+- [[_COMMUNITY_PeriodSection.tsx|PeriodSection.tsx]]
 - [[_COMMUNITY_Authentication and Application APIs|Authentication and Application APIs]]
+- [[_COMMUNITY_admin.tsx|admin.tsx]]
+- [[_COMMUNITY_DeliverySection.tsx|DeliverySection.tsx]]
+- [[_COMMUNITY_Runtime Package Dependencies|Runtime Package Dependencies]]
+- [[_COMMUNITY_Authentication and Application APIs|Authentication and Application APIs]]
+- [[_COMMUNITY_dependencies|dependencies]]
+- [[_COMMUNITY_CandidateRole|CandidateRole]]
+- [[_COMMUNITY_TypeScript Compiler Settings|TypeScript Compiler Settings]]
+- [[_COMMUNITY_Shadcn Component Guidance|Shadcn Component Guidance]]
+- [[_COMMUNITY_AccountsSection.tsx|AccountsSection.tsx]]
+- [[_COMMUNITY_components.json|components.json]]
+- [[_COMMUNITY_UI Primitives|UI Primitives]]
+- [[_COMMUNITY_Build Scripts and Tooling|Build Scripts and Tooling]]
+- [[_COMMUNITY_AssignmentDialog.tsx|AssignmentDialog.tsx]]
+- [[_COMMUNITY_time.ts|time.ts]]
+- [[_COMMUNITY_AvailabilityPicker.tsx|AvailabilityPicker.tsx]]
+- [[_COMMUNITY_Shadcn Component Guidance|Shadcn Component Guidance]]
+- [[_COMMUNITY_Shadcn Component Guidance|Shadcn Component Guidance]]
+- [[_COMMUNITY_Shadcn Component Guidance|Shadcn Component Guidance]]
+- [[_COMMUNITY_ApplicationRef|ApplicationRef]]
+- [[_COMMUNITY_Shadcn Component Guidance|Shadcn Component Guidance]]
+- [[_COMMUNITY_Shadcn Component Guidance|Shadcn Component Guidance]]
+- [[_COMMUNITY_package.json|package.json]]
+- [[_COMMUNITY_Interview Portal|Interview Portal]]
+- [[_COMMUNITY_Radix Migration Guidance|Radix Migration Guidance]]
+- [[_COMMUNITY_Shadcn Component Guidance|Shadcn Component Guidance]]
+- [[_COMMUNITY_Shadcn Component Guidance|Shadcn Component Guidance]]
+- [[_COMMUNITY_Shadcn Component Guidance|Shadcn Component Guidance]]
+- [[_COMMUNITY_scripts|scripts]]
+- [[_COMMUNITY_Radix Migration Guidance|Radix Migration Guidance]]
+- [[_COMMUNITY_Radix Migration Guidance|Radix Migration Guidance]]
+- [[_COMMUNITY_Radix Migration Guidance|Radix Migration Guidance]]
+- [[_COMMUNITY_Radix Migration Guidance|Radix Migration Guidance]]
+- [[_COMMUNITY_Radix Migration Guidance|Radix Migration Guidance]]
+- [[_COMMUNITY_Shadcn Component Guidance|Shadcn Component Guidance]]
+- [[_COMMUNITY_Shadcn Component Guidance|Shadcn Component Guidance]]
+- [[_COMMUNITY_Shadcn Component Guidance|Shadcn Component Guidance]]
+- [[_COMMUNITY_Shadcn Component Guidance|Shadcn Component Guidance]]
+- [[_COMMUNITY_Shadcn Component Guidance|Shadcn Component Guidance]]
+- [[_COMMUNITY_product-manager-application.ts|product-manager-application.ts]]
+- [[_COMMUNITY_software-developer-application.ts|software-developer-application.ts]]
+- [[_COMMUNITY_Radix Migration Guidance|Radix Migration Guidance]]
+- [[_COMMUNITY_Radix Migration Guidance|Radix Migration Guidance]]
+- [[_COMMUNITY_Radix Migration Guidance|Radix Migration Guidance]]
+- [[_COMMUNITY_Shadcn Component Guidance|Shadcn Component Guidance]]
+- [[_COMMUNITY_id.tsx|[id].tsx]]
+- [[_COMMUNITY_AvailabilityPicker.tsx|AvailabilityPicker.tsx]]
+- [[_COMMUNITY_Radix Migration Guidance|Radix Migration Guidance]]
 - [[_COMMUNITY_Application Roles and FAQs|Application Roles and FAQs]]
+- [[_COMMUNITY_Shadcn Component Guidance|Shadcn Component Guidance]]
+- [[_COMMUNITY_Shadcn Component Guidance|Shadcn Component Guidance]]
 - [[_COMMUNITY_Contact Email Endpoint|Contact Email Endpoint]]
 - [[_COMMUNITY_Dell Brand Assets|Dell Brand Assets]]
 - [[_COMMUNITY_Amherst Ballet Website|Amherst Ballet Website]]
@@ -75,6 +114,9 @@
 - [[_COMMUNITY_Meta Brand Assets|Meta Brand Assets]]
 - [[_COMMUNITY_Authentication Session Types|Authentication Session Types]]
 - [[_COMMUNITY_Tailwind Theme Configuration|Tailwind Theme Configuration]]
+- [[_COMMUNITY_ui logo (100 px)|ui logo (100 px)]]
+- [[_COMMUNITY_ui small logo (16 px)|ui small logo (16 px)]]
+- [[_COMMUNITY_BUILD admin logo (nested red hexagons)|BUILD admin logo (nested red hexagons)]]
 - [[_COMMUNITY_Microsoft Logo|Microsoft Logo]]
 - [[_COMMUNITY_Pratt Whitney Logo|Pratt Whitney Logo]]
 - [[_COMMUNITY_Tanium Logo|Tanium Logo]]
@@ -86,402 +128,362 @@
 - [[_COMMUNITY_STEMPLORE Project Logo|STEMPLORE Project Logo]]
 - [[_COMMUNITY_UMass Fitness Logo|UMass Fitness Logo]]
 - [[_COMMUNITY_Decorative Square Background|Decorative Square Background]]
-- [[_COMMUNITY_Future Admin Users|Future Admin Users]]
-- [[_COMMUNITY_scheduling.ts|scheduling.ts]]
-- [[_COMMUNITY_BUILD UMass interview implementation plan|BUILD UMass interview implementation plan]]
-- [[_COMMUNITY_admin.tsx|admin.tsx]]
-- [[_COMMUNITY_CandidateRole|CandidateRole]]
-- [[_COMMUNITY_PeriodSection.tsx|PeriodSection.tsx]]
-- [[_COMMUNITY_AccountsSection.tsx|AccountsSection.tsx]]
-- [[_COMMUNITY_AvailabilityPicker.tsx|AvailabilityPicker.tsx]]
-- [[_COMMUNITY_Interview API contracts|Interview API contracts]]
-- [[_COMMUNITY_ApplicationRef|ApplicationRef]]
-- [[_COMMUNITY_DeliverySection.tsx|DeliverySection.tsx]]
-- [[_COMMUNITY_TrackingSection.tsx|TrackingSection.tsx]]
-- [[_COMMUNITY_InterviewSettings.tsx|InterviewSettings.tsx]]
-- [[_COMMUNITY_Full Corpus Rebuild|Full Corpus Rebuild]]
-- [[_COMMUNITY_Graphify Interactive Export|Graphify Interactive Export]]
-- [[_COMMUNITY_Next.js Agent Rules|Next.js Agent Rules]]
-- [[_COMMUNITY_ATS Email Delivery Ledger|ATS Email Delivery Ledger]]
-- [[_COMMUNITY_ATS_FROM_EMAIL|ATS_FROM_EMAIL]]
-- [[_COMMUNITY_ATS PostgreSQL Migration|ATS PostgreSQL Migration]]
-- [[_COMMUNITY_ATS Seed Fixtures|ATS Seed Fixtures]]
-- [[_COMMUNITY_ATS_TEST_DATABASE_URL|ATS_TEST_DATABASE_URL]]
-- [[_COMMUNITY_Candidate Profile|Candidate Profile]]
-- [[_COMMUNITY_Column Filters|Column Filters]]
-- [[_COMMUNITY_Database Score Constraints|Database Score Constraints]]
-- [[_COMMUNITY_Failed Email Retry|Failed Email Retry]]
-- [[_COMMUNITY_Legacy SQLite Migration|Legacy SQLite Migration]]
-- [[_COMMUNITY_Prisma Dev Local Connection|Prisma Dev Local Connection]]
-- [[_COMMUNITY_Recruiting Pipeline|Recruiting Pipeline]]
-- [[_COMMUNITY_Resend Idempotency Keys|Resend Idempotency Keys]]
-- [[_COMMUNITY_Resend Local Delivery Test|Resend Local Delivery Test]]
-- [[_COMMUNITY_Role Pipeline Tabs|Role Pipeline Tabs]]
-- [[_COMMUNITY_Role-Specific Email Templates|Role-Specific Email Templates]]
-- [[_COMMUNITY_Stage Notification Batches|Stage Notification Batches]]
-- [[_COMMUNITY_Uncertain Email Delivery|Uncertain Email Delivery]]
-- [[_COMMUNITY_DELETE apiadmindelete|DELETE /api/admin/delete]]
-- [[_COMMUNITY_ADMIN_PASSWORD|ADMIN_PASSWORD]]
-- [[_COMMUNITY_GETPOST apiadminstatus|GET/POST /api/admin/status]]
-- [[_COMMUNITY_Applicant Tracking|Applicant Tracking]]
-- [[_COMMUNITY_Application Status|Application Status]]
-- [[_COMMUNITY_GET apiapplicationsstatus|GET /api/applications/status]]
-- [[_COMMUNITY_application_status Table|application_status Table]]
-- [[_COMMUNITY_Application System|Application System]]
-- [[_COMMUNITY_BUILD UMass Brand Guidelines|BUILD UMass Brand Guidelines]]
-- [[_COMMUNITY_BUILD Red dc2626|BUILD Red #dc2626]]
-- [[_COMMUNITY_BUILD UMass|BUILD UMass]]
-- [[_COMMUNITY_Contact Form|Contact Form]]
-- [[_COMMUNITY_DATABASE_URL|DATABASE_URL]]
-- [[_COMMUNITY_Montserrat|Montserrat]]
-- [[_COMMUNITY_NextAuth Credentials Authentication|NextAuth Credentials Authentication]]
-- [[_COMMUNITY_NEXTAUTH_SECRET|NEXTAUTH_SECRET]]
-- [[_COMMUNITY_Next.js 16 Pages Router|Next.js 16 Pages Router]]
-- [[_COMMUNITY_PERSONAL_EMAIL|PERSONAL_EMAIL]]
-- [[_COMMUNITY_PostgreSQL|PostgreSQL]]
-- [[_COMMUNITY_Prisma ORM|Prisma ORM]]
-- [[_COMMUNITY_Product Manager Applications|Product Manager Applications]]
-- [[_COMMUNITY_POST apiapplicationsproduct-manager|POST /api/applications/product-manager]]
-- [[_COMMUNITY_product_managers Table|product_managers Table]]
-- [[_COMMUNITY_React Components|React Components]]
-- [[_COMMUNITY_Resend API|Resend API]]
-- [[_COMMUNITY_RESEND_API_KEY|RESEND_API_KEY]]
-- [[_COMMUNITY_POST apisend-email|POST /api/send-email]]
-- [[_COMMUNITY_Software Developer Applications|Software Developer Applications]]
-- [[_COMMUNITY_POST apiapplicationssoftware-developer|POST /api/applications/software-developer]]
-- [[_COMMUNITY_software_developers Table|software_developers Table]]
-- [[_COMMUNITY_Source Sans Pro|Source Sans Pro]]
-- [[_COMMUNITY_Tailwind CSS|Tailwind CSS]]
-- [[_COMMUNITY_TypeScript|TypeScript]]
-- [[_COMMUNITY_Vercel Deployment|Vercel Deployment]]
-- [[_COMMUNITY_Waitlist|Waitlist]]
-- [[_COMMUNITY_POST apiwaitlistjoin|POST /api/waitlist/join]]
-- [[_COMMUNITY_waitlist_members Table|waitlist_members Table]]
-- [[_COMMUNITY_rubrics.ts|rubrics.ts]]
-- [[_COMMUNITY_ScoringSection.tsx|ScoringSection.tsx]]
-- [[_COMMUNITY_CandidateInterviewDetails.tsx|CandidateInterviewDetails.tsx]]
-- [[_COMMUNITY_pinnedForm|pinnedForm]]
-- [[_COMMUNITY_Applicant tracking system|Applicant tracking system]]
-- [[_COMMUNITY_Quick Start|Quick Start]]
-- [[_COMMUNITY_Interview Wave 4 release evidence|Interview Wave 4 release evidence]]
-- [[_COMMUNITY_previews.ts|previews.ts]]
-- [[_COMMUNITY_id.tsx|[id].tsx]]
-- [[_COMMUNITY_eligibility.ts|eligibility.ts]]
-- [[_COMMUNITY_product-manager-application.ts|product-manager-application.ts]]
-- [[_COMMUNITY_software-developer-application.ts|software-developer-application.ts]]
-- [[_COMMUNITY_dependencies|dependencies]]
-- [[_COMMUNITY_admin.tsx|admin.tsx]]
-- [[_COMMUNITY_rubrics.ts|rubrics.ts]]
-- [[_COMMUNITY_cn|cn]]
-- [[_COMMUNITY_PeriodSection.tsx|PeriodSection.tsx]]
-- [[_COMMUNITY_AvailabilityPicker.tsx|AvailabilityPicker.tsx]]
-- [[_COMMUNITY_components.json|components.json]]
-- [[_COMMUNITY_package.json|package.json]]
-- [[_COMMUNITY_time.ts|time.ts]]
-- [[_COMMUNITY_scripts|scripts]]
-- [[_COMMUNITY_id.tsx|[id].tsx]]
-- [[_COMMUNITY_button.tsx|button.tsx]]
-- [[_COMMUNITY_use-mobile.tsx|use-mobile.tsx]]
 
 ## God Nodes (most connected - your core abstractions)
 1. `allowMethods()` - 35 edges
 2. `sendInterviewError()` - 35 edges
 3. `requireInterviewFeature()` - 32 edges
 4. `CandidateRole` - 32 edges
-5. `requireAdmin()` - 29 edges
-6. `requireInterviewWrite()` - 26 edges
-7. `InterviewError` - 23 edges
-8. `formatInterviewDateTime()` - 19 edges
-9. `ROLE_LABELS` - 17 edges
-10. `compilerOptions` - 16 edges
+5. `cn()` - 29 edges
+6. `requireAdmin()` - 29 edges
+7. `requireInterviewWrite()` - 26 edges
+8. `InterviewError` - 23 edges
+9. `formatInterviewDateTime()` - 19 edges
+10. `Button` - 16 edges
 
 ## Surprising Connections (you probably didn't know these)
 - `EmailCandidate` --references--> `CandidateRole`  [EXTRACTED]
   database/db/models/ats-email.ts → src/types/ats.ts
+- `ColorPair()` --calls--> `cn()`  [EXTRACTED]
+  .agents/skills/shadcn/assets/showcase/color-pair.tsx → src/lib/utils.ts
+- `StateMatrix()` --calls--> `cn()`  [EXTRACTED]
+  .agents/skills/shadcn/assets/showcase/state-matrix.tsx → src/lib/utils.ts
 - `handler()` --calls--> `isEmailConfigured()`  [EXTRACTED]
   src/pages/api/admin/ats/notifications.ts → database/db/models/ats-email.ts
 - `handler()` --calls--> `sendApplicationConfirmation()`  [EXTRACTED]
   src/pages/api/applications/product-manager.ts → database/db/models/ats-email.ts
-- `handler()` --calls--> `sendApplicationConfirmation()`  [EXTRACTED]
-  src/pages/api/applications/software-developer.ts → database/db/models/ats-email.ts
-- `handler()` --calls--> `updateCandidate()`  [EXTRACTED]
-  src/pages/api/admin/ats/candidates.ts → database/db/models/ats.ts
 
 ## Import Cycles
 - None detected.
 
-## Hyperedges (group relationships)
-- **Application Management** — readme_application_system, readme_admin_dashboard, readme_application_status, readme_waitlist [EXTRACTED 1.00]
+## Communities (123 total, 43 thin omitted)
 
-## Communities (171 total, 105 thin omitted)
+### Community 0 - "Application Landing Components"
+Cohesion: 0.05
+Nodes (82): sendStageNotifications(), listCandidates(), deleteApplications(), getAvailability(), listAdminBookings(), listBookingPeriods(), applicationRefSchema, eligibilitySchema (+74 more)
 
-### Community 0 - "ATS Pipeline and Candidate Profiles"
-Cohesion: 0.13
-Nodes (27): candidateUpdateSchema, score, toCandidate(), updateCandidate(), updateApplicationStage(), answerLabel(), CandidateFilters, candidateKey() (+19 more)
-
-### Community 1 - "Authentication and Application APIs"
-Cohesion: 0.17
-Nodes (11): invalidatePreviews(), lockAtsPeriods(), id, name, password, permittedRoles, saveInterviewerSchema, version (+3 more)
-
-### Community 2 - "Documented Stack and Branding"
-Cohesion: 0.14
-Nodes (14): Admin Dashboard, API Routes, BUILD UMass Website, Database Schema, Deployment (Vercel), Development Commands, Environment Variables, Features (+6 more)
-
-### Community 3 - "Build Scripts and Tooling"
-Cohesion: 0.12
-Nodes (16): devDependencies, autoprefixer, dotenv, eslint, eslint-config-next, postcss, prettier, prisma (+8 more)
-
-### Community 4 - "ATS Email Delivery"
+### Community 1 - "ATS Email Delivery"
 Cohesion: 0.06
-Nodes (44): deliverCandidateEmail(), DeliveryKind, DeliveryResult, EmailCandidate, emailTemplateSchema, emailTemplatesSchema, getDefaultEmailTemplates(), getEmailTemplates() (+36 more)
+Nodes (50): deliverCandidateEmail(), DeliveryKind, DeliveryResult, EmailCandidate, emailTemplateSchema, emailTemplatesSchema, getDefaultEmailTemplates(), getEmailTemplates() (+42 more)
 
-### Community 5 - "Responsive Navigation"
+### Community 2 - "admin.tsx"
+Cohesion: 0.05
+Nodes (44): allowedRubric(), audit(), auditSnapshot(), bookingNotFound(), completed(), EvaluationBooking, evaluationBookingQuery, evaluationResult() (+36 more)
+
+### Community 3 - "pinnedForm"
+Cohesion: 0.05
+Nodes (46): adminHref(), AdminWorkspace(), ComingSoon(), sections, WorkspaceOverview(), WorkspaceSidebar(), Separator, SheetContent (+38 more)
+
+### Community 4 - "Project Portfolio Components"
+Cohesion: 0.08
+Nodes (41): adminBookingView(), bookingAuditState(), bookingConflict(), BookingWithDetails, eligibleApplication(), interviewerAssignment(), LinkedApplication, validateAssignments() (+33 more)
+
+### Community 5 - "Interview Controls"
+Cohesion: 0.09
+Nodes (22): Action, actions, statusLabel, emptyDraft, changeType(), newId(), Section, Alert (+14 more)
+
+### Community 6 - "Responsive Navigation"
 Cohesion: 0.08
 Nodes (22): CompanyLogo, CompanyLogos(), Footer(), Navbar(), NavbarLg(), NavbarLgProps, NavbarLink(), NavbarLinkProps (+14 more)
 
-### Community 6 - "Shared Layout and Public Pages"
+### Community 7 - "Interview Documentation"
+Cohesion: 0.05
+Nodes (41): Booking State Transitions, Interview API contracts, Interview Feature Flag, Interview Portal Session Contract, Interview Scheduling Revisions, Notification Outbox Contract, OWASP CSRF guidance, PostgreSQL Contract Verification (+33 more)
+
+### Community 8 - "Shared Layout and Public Pages"
 Cohesion: 0.08
 Nodes (16): ApplicationCardProps, ClosedApplicationsCard(), ClosedApplicationsCardProps, LookForCard(), LookForCardProps, WaitlistModalProps, JumbotronHeader(), JumbotronHeaderProps (+8 more)
 
-### Community 7 - "TypeScript Compiler Settings"
+### Community 9 - "rubrics.ts"
+Cohesion: 0.11
+Nodes (27): ApplicationEdges, balanceInterviewerWorkload(), bookingCalendar(), BookingWindow, buildGraph(), Exclusions, findComponents(), findConflictingSlots() (+19 more)
+
+### Community 10 - "ATS Pipeline and Candidate Profiles"
+Cohesion: 0.15
+Nodes (24): answerLabel(), CandidateFilters, candidateKey(), displayAnswer(), EMPTY_FILTERS, HOURS_PER_WEEK_LABELS, matchesCandidate(), safeResumeUrl() (+16 more)
+
+### Community 11 - "PeriodSection.tsx"
+Cohesion: 0.10
+Nodes (29): CandidateRole, NotificationSummary, AdminBookingView, ApplicationRef, AvailabilityRevision, BOOKING_STATUSES, BookingCandidateOption, BookingInterviewerOption (+21 more)
+
+### Community 12 - "Authentication and Application APIs"
+Cohesion: 0.10
+Nodes (20): candidateUpdateSchema, score, toCandidate(), updateCandidate(), invalidatePreviews(), lockAtsPeriods(), updateApplicationStage(), id (+12 more)
+
+### Community 13 - "admin.tsx"
+Cohesion: 0.11
+Nodes (21): AdminSection, sections, DialogContent, DialogDescription, DialogFooter(), DialogHeader(), DialogOverlay, DialogTitle (+13 more)
+
+### Community 14 - "DeliverySection.tsx"
+Cohesion: 0.11
+Nodes (23): AvailabilityCalendar(), CalendarAppointment(), InterviewCalendar(), roleAppearance, statusLabels, calendarDays(), CalendarEntry, CalendarPlacement (+15 more)
+
+### Community 15 - "Runtime Package Dependencies"
+Cohesion: 0.13
+Nodes (20): AvailabilityPeriod, availableSlotScope(), buildAvailabilityCells(), cellId(), cellsForAvailabilitySlots(), cellsOverlappingSlot(), floorQuarter(), slotsForAvailabilityCells() (+12 more)
+
+### Community 16 - "Authentication and Application APIs"
+Cohesion: 0.17
+Nodes (17): portalWeekStart(), PortalRequestError, usePortalResource(), PortalAvailability(), PortalCandidate(), PortalLoadError(), SessionEnd, PortalDashboard() (+9 more)
+
+### Community 17 - "dependencies"
+Cohesion: 0.09
+Nodes (23): dependencies, axios, bcryptjs, class-variance-authority, clsx, lucide-react, next, next-auth (+15 more)
+
+### Community 18 - "CandidateRole"
+Cohesion: 0.11
+Nodes (16): bufferTimeMinutes, date, duration, fields, id, periodInclude, PeriodWithDays, readPeriod() (+8 more)
+
+### Community 19 - "TypeScript Compiler Settings"
 Cohesion: 0.10
 Nodes (19): compilerOptions, allowJs, esModuleInterop, incremental, isolatedModules, jsx, lib, module (+11 more)
 
-### Community 10 - "Application Landing Components"
-Cohesion: 0.08
-Nodes (60): sendStageNotifications(), listCandidates(), deleteApplications(), getAvailability(), replaceAvailability(), listAdminBookings(), listBookingPeriods(), applicationRefSchema (+52 more)
-
-### Community 11 - "Runtime Package Dependencies"
-Cohesion: 0.21
-Nodes (11): availableSlotScope(), getCurrentSession(), id, periodNotFound(), readAvailability(), readOwner(), saveAvailabilitySchema, currentPrincipal() (+3 more)
-
-### Community 12 - "Project Portfolio Components"
-Cohesion: 0.08
-Nodes (39): adminBookingView(), bookingAuditState(), bookingConflict(), BookingWithDetails, eligibleApplication(), interviewerAssignment(), linkedApplication, validateAssignments() (+31 more)
-
-### Community 13 - "Graphify knowledge graph"
-Cohesion: 0.25
-Nodes (7): Freshness and limitations, Graphify knowledge graph, Next.js upgrade reminders, Query commands, Reference files, Repository agent guidance, This is NOT the Next.js you know
-
-### Community 16 - "Authentication and Application APIs"
-Cohesion: 0.22
-Nodes (14): AssignmentDialog(), Props, scoringHref(), portalRequest(), PortalRequestError, usePortalResource(), PortalAvailability(), PortalCandidate() (+6 more)
-
-### Community 17 - "Application Roles and FAQs"
-Cohesion: 0.40
-Nodes (4): faqs, lookingFor, Role, roles
-
-### Community 18 - "Contact Email Endpoint"
-Cohesion: 0.67
-Nodes (3): ContactForm, handler(), isValidEmail()
-
-### Community 19 - "Dell Brand Assets"
-Cohesion: 0.67
-Nodes (3): Dell, Dell Technologies, Dell Technologies logo
-
-### Community 20 - "Amherst Ballet Website"
-Cohesion: 0.67
-Nodes (3): Amherst Ballet season information website, Navigation and donation button, Season and class information
-
-### Community 21 - "Campus Connect Onboarding"
-Cohesion: 0.67
-Nodes (3): Campus Connect mobile app screens, Shop or service business onboarding, Sign in and account creation
-
-### Community 22 - "EliteCode Interview Practice"
-Cohesion: 0.67
-Nodes (3): Gamified coding interview practice, EliteCode coding interview landing page, Join the Waitlist call to action
-
-### Community 23 - "IUCG Article Preview"
-Cohesion: 0.67
-Nodes (3): Article preview overlay, Card grid with dog placeholders, IUCG article overlay prototype
-
-### Community 24 - "IUCG Insights Search"
-Cohesion: 0.67
-Nodes (3): Article search and relevance sorting, IUCG Insights publishing website, Topic and industry filtering
-
-### Community 25 - "Kapok Event Map"
-Cohesion: 0.67
-Nodes (3): Bottom navigation icons, Event search on a map, Kapok event map mobile app screenshot
-
-### Community 26 - "Lobster Business Locator"
-Cohesion: 0.67
-Nodes (3): Business detail and directions, Lobster restaurant and dealer map app, Map location pins and search
-
-### Community 27 - "MASSPIRG Campaign Design"
-Cohesion: 0.67
-Nodes (3): Campaign cards with hover detail, Get involved call to action, MASSPIRG campaign page design
-
-### Community 28 - "Debt Free Future Campaign"
-Cohesion: 0.67
-Nodes (3): Free public college and debt cancellation, Debt Free Future campaign website, Interactive Massachusetts map
-
-### Community 29 - "Undergraduate Law Review"
-Cohesion: 0.67
-Nodes (3): UMass Undergraduate Law Review website, Lady Justice hero image, Law review articles and submissions
-
-### Community 30 - "Cycle Tracking Interface"
-Cohesion: 0.67
-Nodes (3): Cycle day calendar, Flow and mood logging, Menstrual cycle tracking mobile interface
-
-### Community 31 - "Student Bridges Programs"
-Cohesion: 0.67
-Nodes (3): Academic courses and community events, Student Bridges Programs and Events website, Virtual program cards
-
-### Community 32 - "UMass Photo Website"
-Cohesion: 0.67
-Nodes (3): About and executive board sections, Campus photo banner, UMass Photo organization website
-
-### Community 33 - "Upward Bound Programs"
-Cohesion: 0.67
-Nodes (3): Upward Bound program website, Student program benefits, Year-round development and expectations
-
-### Community 76 - "scheduling.ts"
-Cohesion: 0.32
-Nodes (7): portalWeekStart(), InterviewPage(), Props, SessionState, tabColor(), SessionResponse, SuccessResponse
-
-### Community 77 - "BUILD UMass interview implementation plan"
-Cohesion: 0.13
-Nodes (15): A · Foundation and integration, API hand-off, B · Access, invitations and delivery, BUILD UMass interview implementation plan, C · Period, availability and tracking, D · Scheduling engine, Dispatch order, E · Preview, publication and schedule operations (+7 more)
-
-### Community 78 - "admin.tsx"
-Cohesion: 0.09
-Nodes (27): allowedRubric(), audit(), auditSnapshot(), bookingNotFound(), completed(), EvaluationBooking, evaluationBookingQuery, evaluationResult() (+19 more)
-
-### Community 79 - "CandidateRole"
-Cohesion: 0.11
-Nodes (20): bufferTimeMinutes, buildPeriodGeometry(), date, duration, fields, id, invalidGeometry(), periodInclude (+12 more)
-
-### Community 80 - "PeriodSection.tsx"
-Cohesion: 0.12
-Nodes (28): ApplicationEdges, CandidateRole, NotificationSummary, AdminBookingView, ApplicationRef, BOOKING_STATUSES, BookingCandidateOption, BookingInterviewerOption (+20 more)
-
-### Community 81 - "AccountsSection.tsx"
-Cohesion: 0.08
-Nodes (17): number, views, ManualAction, ManualBooking(), reasonLabels, ScheduleRequestError, statusLabels, BookingPeriodsResponse (+9 more)
-
-### Community 82 - "AvailabilityPicker.tsx"
-Cohesion: 0.27
-Nodes (11): PortalBooking, readInterviewWeek(), weekBounds(), weekQuerySchema, addCalendarDays(), calendarDate(), isoDate(), newYorkWeekStart() (+3 more)
-
-### Community 83 - "Interview API contracts"
-Cohesion: 0.22
-Nodes (6): Booking transitions, Hand-off, Interview API contracts, Worker and verification, Interview access and delivery, Reconcile delivery
-
-### Community 84 - "ApplicationRef"
-Cohesion: 0.31
-Nodes (9): scheduleHref(), weekLabel(), PortalSchedule(), ScheduleProps, Card(), CardContent(), CardDescription(), CardHeader() (+1 more)
-
-### Community 85 - "DeliverySection.tsx"
-Cohesion: 0.14
-Nodes (19): CalendarAppointment(), InterviewCalendar(), roleAppearance, statusLabels, calendarDays(), CalendarEntry, CalendarPlacement, calendarTimeRange() (+11 more)
-
-### Community 86 - "TrackingSection.tsx"
-Cohesion: 0.33
-Nodes (3): deliveryLabels, CandidateTrackingRow, TrackingResponse
-
-### Community 146 - "rubrics.ts"
-Cohesion: 0.12
-Nodes (24): balanceInterviewerWorkload(), bookingCalendar(), BookingWindow, buildGraph(), Exclusions, findComponents(), findConflictingSlots(), findResourceConflicts() (+16 more)
-
-### Community 147 - "ScoringSection.tsx"
-Cohesion: 0.18
-Nodes (9): changeType(), newId(), ScoringSection(), Section, rubricMaximum(), RubricDefinition, RubricResponse, RubricsResponse (+1 more)
-
-### Community 148 - "CandidateInterviewDetails.tsx"
-Cohesion: 0.25
-Nodes (3): EligibilityStatusResponse, EvaluationHistoryResponse, RubricField
-
-### Community 149 - "pinnedForm"
-Cohesion: 0.08
-Nodes (32): adminHref(), sections, WorkspaceSidebar(), Sidebar, SidebarContent, SidebarContext, SidebarContextProps, SidebarFooter (+24 more)
-
-### Community 150 - "Applicant tracking system"
-Cohesion: 0.25
-Nodes (6): Applicant tracking system, Database rollout, Email configuration, Review workflow, Seed a local database, Verification
-
-### Community 151 - "Quick Start"
-Cohesion: 0.29
-Nodes (7): 1. Install Dependencies, 2. Configure Environment Variables, 3. Generate Prisma Client, 4. Push Database Schema, 5. Start Development Server, Prerequisites, Quick Start
-
-### Community 152 - "Interview Wave 4 release evidence"
-Cohesion: 0.40
-Nodes (5): Interview Wave 4 release evidence, Load and latency, Release and rollback, Reproduce, Verification
-
-### Community 153 - "previews.ts"
-Cohesion: 0.18
-Nodes (17): enforceLoginLimits(), loginSource(), LoginThrottled, ActiveSession, CandidatePortalSession, cookieName(), invalidCredentials(), portalCookie() (+9 more)
-
-### Community 155 - "eligibility.ts"
-Cohesion: 0.29
-Nodes (5): eligibilitySchema, id, participationWhere(), readParticipation(), EligibilityResponse
-
-### Community 158 - "dependencies"
-Cohesion: 0.09
-Nodes (22): dependencies, axios, bcryptjs, class-variance-authority, clsx, lucide-react, next, next-auth (+14 more)
-
-### Community 159 - "admin.tsx"
-Cohesion: 0.12
-Nodes (17): adminSection, AdminWorkspace(), ComingSoon(), WorkspaceOverview(), Switch, TabsContent, TabsList, TabsTrigger (+9 more)
-
-### Community 160 - "rubrics.ts"
-Cohesion: 0.11
-Nodes (15): baseField, bonus, feedback, fieldId, fieldSchema, initialDefinitions, initialRubric(), label (+7 more)
-
-### Community 161 - "cn"
-Cohesion: 0.15
-Nodes (14): Badge(), BadgeProps, badgeVariants, Input, Separator, SheetContent, SheetContentProps, SheetDescription (+6 more)
-
-### Community 162 - "PeriodSection.tsx"
-Cohesion: 0.22
-Nodes (6): emptyDraft, PeriodSection(), InterviewPeriodView, PeriodConfig, PeriodResponse, SavePeriodRequest
-
-### Community 163 - "AvailabilityPicker.tsx"
+### Community 20 - "Shadcn Component Guidance"
 Cohesion: 0.17
-Nodes (8): statusLabel, Props, AvailabilityResponse, DeliveryStatus, INTERVIEW_WRITE_HEADERS, InterviewGrid, InterviewSlotView, InvitationDeliveryResponse
+Nodes (10): ColorPair(), contrast(), luminance(), defaultStates, StateMatrix(), AdminSelect(), Badge(), BadgeProps (+2 more)
 
-### Community 164 - "components.json"
+### Community 21 - "AccountsSection.tsx"
+Cohesion: 0.11
+Nodes (12): ManualAction, reasonLabels, ScheduleRequestError, statusLabels, BookingPeriodsResponse, BookingResponse, BookingsResponse, BookingStatus (+4 more)
+
+### Community 22 - "components.json"
 Cohesion: 0.11
 Nodes (17): aliases, components, hooks, lib, ui, utils, iconLibrary, rsc (+9 more)
 
-### Community 165 - "package.json"
+### Community 23 - "UI Primitives"
+Cohesion: 0.19
+Nodes (12): number, views, deliveryLabels, Table, TableBody, TableCaption, TableCell, TableFooter (+4 more)
+
+### Community 24 - "Build Scripts and Tooling"
+Cohesion: 0.12
+Nodes (16): devDependencies, autoprefixer, dotenv, eslint, eslint-config-next, postcss, prettier, prisma (+8 more)
+
+### Community 25 - "AssignmentDialog.tsx"
+Cohesion: 0.17
+Nodes (12): PeriodSection(), ManualBooking(), AssignmentDialog(), Props, scoringHref(), portalRequest(), formatInterviewDateTime(), Props (+4 more)
+
+### Community 26 - "time.ts"
+Cohesion: 0.19
+Nodes (14): buildPeriodGeometry(), invalidGeometry(), wallMinutes(), candidateAccessEnd(), dateTimeLabel, formatInterviewTime(), formatInterviewTimeRange(), localParts (+6 more)
+
+### Community 27 - "AvailabilityPicker.tsx"
+Cohesion: 0.22
+Nodes (13): PortalBooking, readInterviewWeek(), weekBounds(), weekQuerySchema, PortalSession, addCalendarDays(), calendarDate(), isoDate() (+5 more)
+
+### Community 28 - "Shadcn Component Guidance"
+Cohesion: 0.17
+Nodes (12): add, apply, components.json, docs, Dry Run, info, init, Presets (+4 more)
+
+### Community 29 - "Shadcn Component Guidance"
+Cohesion: 0.17
+Nodes (12): Combobox Chips, CSS Cascade Layers, In-place Popups, Popup Placement, Provider-free UI SDK, UI SDK, UI SDK Calendar, UI SDK Composition (+4 more)
+
+### Community 30 - "Shadcn Component Guidance"
+Cohesion: 0.18
+Nodes (11): Block Anatomy, Color Roles, Component Tiers, Design System Page, Edge Cases, Elevation, Example Screens, Pinned State Matrices (+3 more)
+
+### Community 31 - "ApplicationRef"
+Cohesion: 0.35
+Nodes (7): ScheduleProps, Card(), CardContent(), CardDescription(), CardHeader(), CardTitle(), EmailTemplate
+
+### Community 32 - "Shadcn Component Guidance"
+Cohesion: 0.20
+Nodes (10): Component Recipes, Coverage Check, DESIGN.md, Design Systems from DESIGN.md, Focus, Role Mapping, Scaffolding, Style Selection (+2 more)
+
+### Community 33 - "Shadcn Component Guidance"
+Cohesion: 0.20
+Nodes (10): Accessible Overlay Titles, Alert, AvatarFallback, Card Structure, Component Composition, Empty, Grouped Component Items, Overlay Components (+2 more)
+
+### Community 34 - "package.json"
 Cohesion: 0.20
 Nodes (9): name, overrides, @prisma/config, prisma, deepmerge-ts, effect, schema, private (+1 more)
 
-### Community 166 - "time.ts"
-Cohesion: 0.27
-Nodes (9): dateTimeLabel, formatInterviewTime(), formatInterviewTimeRange(), localParts, newYorkDate(), newYorkParts(), timeLabel, utcOffset() (+1 more)
+### Community 35 - "Interview Portal"
+Cohesion: 0.31
+Nodes (8): availabilityRange(), AvailabilityWindow, availabilityWindows(), CalendarPoint, Gesture, hourLabel, Props, InterviewSlotView
 
-### Community 167 - "scripts"
+### Community 36 - "Radix Migration Guidance"
+Cohesion: 0.22
+Nodes (9): Avatar, Display and Form Mapping, Field, Fieldset, Form, Progress, Scroll Area, Separator (+1 more)
+
+### Community 37 - "Shadcn Component Guidance"
+Cohesion: 0.22
+Nodes (9): Attachment, Bubble, Chat & Messaging, CodeBlock, Marker, Message, MessageScroller, Streaming and Scroll Anchoring (+1 more)
+
+### Community 38 - "Shadcn Component Guidance"
+Cohesion: 0.25
+Nodes (8): Border Radius, Component Variants, Custom Colors, Customization and Theming, Dark Mode, Semantic CSS Variables, Theme Presets, Wrapper Components
+
+### Community 39 - "Shadcn Component Guidance"
+Cohesion: 0.25
+Nodes (8): Built-in Variants, Conditional Class Names, Flex and Grid Gap, Layout Class Names, Overlay Stacking, Semantic Colors, Shimmer and Scroll Fade, Styling & Customization
+
+### Community 40 - "scripts"
 Cohesion: 0.25
 Nodes (8): scripts, build, dev, format, lint, postinstall, seed:ats, start
 
-### Community 168 - "[id].tsx"
+### Community 41 - "Radix Migration Guidance"
 Cohesion: 0.29
-Nodes (4): getServerSideProps(), Props, ScoringForm(), EvaluationResponse
+Nodes (7): Accordion, Collapsible, Disclosure and Toggle Mapping, Tabs, Toggle, Toggle Group, Toolbar
 
-### Community 169 - "button.tsx"
+### Community 42 - "Radix Migration Guidance"
+Cohesion: 0.29
+Nodes (7): Context Menu, Dropdown Menu, Menu Family Mapping, Menubar, Navigation Menu, Portal Positioner Popup, Submenu Root
+
+### Community 43 - "Radix Migration Guidance"
+Cohesion: 0.29
+Nodes (7): Alert Dialog, Dialog, Hover Card, Overlay Family Mapping, Popover, Preview Card, Tooltip
+
+### Community 44 - "Radix Migration Guidance"
+Cohesion: 0.29
+Nodes (7): asChild to render, Coverage Matrix, CSS Custom Properties, Portal Positioner Popup, Positioner Prop Forwarding, Slot to useRender, Universal Migration Patterns
+
+### Community 45 - "Radix Migration Guidance"
+Cohesion: 0.29
+Nodes (7): Accordion Animation, Button, Select, Submenu Content, Tabs, Target Wrapper Shapes, Tooltip Arrow
+
+### Community 46 - "Shadcn Component Guidance"
+Cohesion: 0.29
+Nodes (7): Add Command, Audit Checklist, Component Examples, Project Registries, Registry Item Details, Registry Search, shadcn MCP Server
+
+### Community 47 - "Shadcn Component Guidance"
+Cohesion: 0.29
+Nodes (7): Accordion, Base UI and Radix Composition, Base UI Select Values, Base vs Radix, Slider, ToggleGroup, Trigger Element Semantics
+
+### Community 48 - "Shadcn Component Guidance"
+Cohesion: 0.29
+Nodes (7): FieldGroup and Field, FieldSet and FieldLegend, Forms & Inputs, InputGroup Controls, InputGroupAddon, ToggleGroup Option Sets, Validation and Disabled States
+
+### Community 49 - "Shadcn Component Guidance"
+Cohesion: 0.29
+Nodes (5): components, missing, source, [uiArg, ...roots], uiDir
+
+### Community 50 - "Shadcn Component Guidance"
+Cohesion: 0.29
+Nodes (7): Component Composition, Component Registry, Component Selection, Component Updates, Custom Triggers, Project Context, shadcn/ui Skill
+
+### Community 53 - "Radix Migration Guidance"
+Cohesion: 0.33
+Nodes (6): Animation Idiom, CSS Custom Properties, Data Attribute Selectors, Disabled-state Hooks, Migration Class Mapping, Pseudo-class Variants
+
+### Community 54 - "Radix Migration Guidance"
+Cohesion: 0.33
+Nodes (6): Checkbox, Form Control Mapping, Radio Group, Select, Slider, Switch
+
+### Community 55 - "Radix Migration Guidance"
+Cohesion: 0.33
+Nodes (6): Base UI, Consumer Sweep, Golden Pair Verification, Radix to Base UI Migration, Radix UI, Wrapper Migration
+
+### Community 56 - "Shadcn Component Guidance"
+Cohesion: 0.33
+Nodes (6): GitHub Registry, Registry Addresses, Registry Authoring and Addresses, Registry Dependencies, Registry Includes, Registry Items
+
+### Community 58 - "AvailabilityPicker.tsx"
+Cohesion: 0.40
+Nodes (4): AvailabilityPicker(), Props, AvailabilityResponse, InterviewGrid
+
+### Community 59 - "Radix Migration Guidance"
+Cohesion: 0.40
+Nodes (5): Callback Signature Rule, Component Call Sites, Consumer Prop Changes, Consumer Sweep, Migration Consumer Props
+
+### Community 60 - "Application Roles and FAQs"
+Cohesion: 0.40
+Nodes (4): faqs, lookingFor, Role, roles
+
+### Community 61 - "Shadcn Component Guidance"
 Cohesion: 0.50
-Nodes (3): Button, ButtonProps, buttonVariants
+Nodes (4): Large Icon, shadcn Agent Interface, shadcn/ui, Small Icon
+
+### Community 62 - "Shadcn Component Guidance"
+Cohesion: 0.50
+Nodes (4): Button Icon Placement, Component Icon Sizing, Icon Component Objects, Icons
+
+### Community 63 - "Contact Email Endpoint"
+Cohesion: 0.67
+Nodes (3): ContactForm, handler(), isValidEmail()
+
+### Community 64 - "Dell Brand Assets"
+Cohesion: 0.67
+Nodes (3): Dell, Dell Technologies, Dell logo
+
+### Community 65 - "Amherst Ballet Website"
+Cohesion: 0.67
+Nodes (3): Amherst Ballet season information website, Navigation and donation button, Season and class information
+
+### Community 66 - "Campus Connect Onboarding"
+Cohesion: 0.67
+Nodes (3): Campus Connect mobile app screens, Shop or service business onboarding, Sign in and account creation
+
+### Community 67 - "EliteCode Interview Practice"
+Cohesion: 0.67
+Nodes (3): Gamified coding interview practice, EliteCode coding interview landing page, Join the Waitlist call to action
+
+### Community 68 - "IUCG Article Preview"
+Cohesion: 0.67
+Nodes (3): Article preview overlay, Card grid with dog placeholders, IUCG article overlay prototype
+
+### Community 69 - "IUCG Insights Search"
+Cohesion: 0.67
+Nodes (3): Article search and relevance sorting, IUCG Insights publishing website, Topic and industry filtering
+
+### Community 70 - "Kapok Event Map"
+Cohesion: 0.67
+Nodes (3): Bottom navigation icons, Event search on a map, Kapok event map mobile app screenshot
+
+### Community 71 - "Lobster Business Locator"
+Cohesion: 0.67
+Nodes (3): Business detail and directions, Lobster restaurant and dealer map app, Map location pins and search
+
+### Community 72 - "MASSPIRG Campaign Design"
+Cohesion: 0.67
+Nodes (3): Campaign cards with hover detail, Get involved call to action, MASSPIRG campaign page design
+
+### Community 73 - "Debt Free Future Campaign"
+Cohesion: 0.67
+Nodes (3): Free public college and debt cancellation, Debt Free Future campaign website, Interactive Massachusetts map
+
+### Community 74 - "Undergraduate Law Review"
+Cohesion: 0.67
+Nodes (3): UMass Undergraduate Law Review website, Lady Justice hero image, Law review articles and submissions
+
+### Community 75 - "Cycle Tracking Interface"
+Cohesion: 0.67
+Nodes (3): Cycle day calendar, Flow and mood logging, Menstrual cycle tracking mobile interface
+
+### Community 76 - "Student Bridges Programs"
+Cohesion: 0.67
+Nodes (3): Academic courses and community events, Student Bridges Programs and Events website, Virtual program cards
+
+### Community 77 - "UMass Photo Website"
+Cohesion: 0.67
+Nodes (3): About and executive board sections, Campus photo banner, UMass Photo organization website
+
+### Community 78 - "Upward Bound Programs"
+Cohesion: 0.67
+Nodes (3): Upward Bound program website, Student program benefits, Year-round development and expectations
 
 ## Knowledge Gaps
-- **408 isolated node(s):** `$schema`, `style`, `rsc`, `tsx`, `config` (+403 more)
+- **541 isolated node(s):** `defaultStates`, `[uiArg, ...roots]`, `uiDir`, `components`, `source` (+536 more)
   These have ≤1 connection - possible missing edges or undocumented components.
-- **105 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **43 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `devDependencies` connect `Build Scripts and Tooling` to `package.json`?**
-  _High betweenness centrality (0.064) - this node is a cross-community bridge._
-- **Why does `prisma` connect `Build Scripts and Tooling` to `product-manager-application.ts`?**
-  _High betweenness centrality (0.064) - this node is a cross-community bridge._
-- **Why does `dependencies` connect `dependencies` to `package.json`?**
-  _High betweenness centrality (0.020) - this node is a cross-community bridge._
-- **What connects `$schema`, `style`, `rsc` to the rest of the system?**
-  _437 weakly-connected nodes found - possible documentation gaps or missing edges._
-- **Should `ATS Pipeline and Candidate Profiles` be split into smaller, more focused modules?**
-  _Cohesion score 0.1265597147950089 - nodes in this community are weakly interconnected._
-- **Should `Documented Stack and Branding` be split into smaller, more focused modules?**
-  _Cohesion score 0.14285714285714285 - nodes in this community are weakly interconnected._
-- **Should `Build Scripts and Tooling` be split into smaller, more focused modules?**
-  _Cohesion score 0.125 - nodes in this community are weakly interconnected._
+  _High betweenness centrality (0.041) - this node is a cross-community bridge._
+- **Why does `prisma` connect `Build Scripts and Tooling` to `Application Landing Components`?**
+  _High betweenness centrality (0.041) - this node is a cross-community bridge._
+- **Why does `CandidateRole` connect `PeriodSection.tsx` to `Application Landing Components`, `ATS Email Delivery`, `admin.tsx`, `Interview Portal`, `Interview Controls`, `rubrics.ts`, `ATS Pipeline and Candidate Profiles`, `Authentication and Application APIs`, `CandidateRole`, `AssignmentDialog.tsx`?**
+  _High betweenness centrality (0.016) - this node is a cross-community bridge._
+- **What connects `defaultStates`, `[uiArg, ...roots]`, `uiDir` to the rest of the system?**
+  _546 weakly-connected nodes found - possible documentation gaps or missing edges._
+- **Should `Application Landing Components` be split into smaller, more focused modules?**
+  _Cohesion score 0.05385674931129476 - nodes in this community are weakly interconnected._
+- **Should `ATS Email Delivery` be split into smaller, more focused modules?**
+  _Cohesion score 0.0597567424643046 - nodes in this community are weakly interconnected._
+- **Should `admin.tsx` be split into smaller, more focused modules?**
+  _Cohesion score 0.05194805194805195 - nodes in this community are weakly interconnected._
+## Semantic token accounting
+
+The agent runtime did not expose token counts for semantic extraction. Zero values in the cost ledger are placeholders.
