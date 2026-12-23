@@ -347,8 +347,8 @@ export default function PeriodSection() {
         <div className="max-w-2xl space-y-2 rounded border border-input p-4">
           <p>
             Close {period.name}? This stops new invitations and availability
-            changes for this period. Existing interviews and their history are
-            retained.
+            changes. Scheduled and in-progress interviews will be permanently
+            removed. Completed evaluations remain in applicant history.
           </p>
           <div className="flex flex-wrap gap-3">
             <Button

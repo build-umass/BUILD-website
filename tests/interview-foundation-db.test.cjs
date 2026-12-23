@@ -17,6 +17,7 @@ test(
       const { updateApplicationStage, deleteApplications } = load(
         "database/db/models/interview/ats-lifecycle.ts",
       );
+      const { savePeriod } = load("database/db/models/interview/period.ts");
       const pm = await db.productManager.findUniqueOrThrow({
         where: { id: "prior-pm" },
       });
@@ -379,6 +380,97 @@ test(
         }),
         1,
       );
+
+      const { id: _pmId, email: _pmEmail, ...pmFields } = pm;
+      const removedIds = [];
+      const applicationIds = [];
+      for (const [status, slot] of [
+        ["SCHEDULED", nine],
+        ["IN_PROGRESS", eleven],
+      ]) {
+        const application = await db.productManager.create({
+          data: {
+            ...pmFields,
+            email: `${status.toLowerCase()}@example.test`,
+            stage: "INTERVIEW",
+          },
+        });
+        const person = await db.interviewPerson.create({
+          data: { periodId: period.id, normalizedEmail: application.email },
+        });
+        const entry = await db.interviewParticipation.create({
+          data: {
+            periodId: period.id,
+            personId: person.id,
+            role: pmEntry.role,
+            productManagerId: application.id,
+          },
+        });
+        const booking = await book(
+          entry,
+          pmInterviewer,
+          slot,
+          status === "SCHEDULED"
+            ? {}
+            : {
+                status,
+                rubricVersionId: oldRubric.id,
+                startedAt: slot.startsAt,
+                juniorEligibleAtStart: false,
+              },
+        );
+        removedIds.push(booking.id);
+        applicationIds.push(application.id);
+        await db.interviewNotification.create({
+          data: {
+            eventKey: `booking:${booking.id}`,
+            revision: 1,
+            recipientKey: `candidate:${entry.id}`,
+            recipientEmail: application.email,
+            participationId: entry.id,
+            bookingId: booking.id,
+            kind: "BOOKING_CONFIRMED",
+            payload: {},
+          },
+        });
+        await assert.rejects(
+          updateApplicationStage(application.id, pmEntry.role, { stage: "RESUME_REVIEW" }),
+          { code: "UNRESOLVED_INTERVIEWS" },
+        );
+      }
+      const closing = await db.interviewPeriod.findUniqueOrThrow({
+        where: { id: period.id },
+      });
+      const closed = await savePeriod({
+        action: "close",
+        periodId: period.id,
+        expectedRevision: closing.inputRevision,
+        confirm: true,
+      });
+      assert.equal(closed.isOpen, false);
+      assert.equal(closed.inputRevision, closing.inputRevision + 1);
+      assert.deepEqual(
+        await db.interviewBooking.findMany({
+          where: { periodId: period.id },
+          select: { id: true },
+        }),
+        [{ id: sdBooking.id }],
+      );
+      assert.equal(
+        await db.interviewEvaluation.count({ where: { bookingId: sdBooking.id } }),
+        1,
+      );
+      assert.equal(
+        await db.interviewNotification.count({
+          where: { bookingId: { in: removedIds }, status: "SUPPRESSED" },
+        }),
+        2,
+      );
+      for (const applicationId of applicationIds) {
+        const moved = await updateApplicationStage(applicationId, pmEntry.role, { stage: "RESUME_REVIEW" });
+        assert.equal(moved.stage, "RESUME_REVIEW");
+      }
+
       await deleteApplications(sdEntry.role);
       assert.equal(
         await db.interviewEvaluation.count({
@@ -386,7 +478,7 @@ test(
         }),
         0,
       );
-      assert.equal(await db.interviewPerson.count(), 2);
+      assert.equal(await db.interviewPerson.count(), 4);
       assert.equal(await db.interviewer.count(), 2);
       assert.equal(await db.interviewRubricVersion.count(), 2);
     } finally {

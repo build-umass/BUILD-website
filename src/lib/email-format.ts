@@ -14,7 +14,11 @@ export function plainEmailHtml(text: string) {
   return escapeEmailHtml(text).replace(/\r?\n/g, "<br>");
 }
 
-function formatLine(line: string, interpolate: (value: string) => string) {
+function formatLine(
+  line: string,
+  interpolate: (value: string) => string,
+  interpolateHtml: (value: string) => string,
+) {
   const parts = line.split(/(\*\*|<u>|<\/u>)/g);
   const stack: { index: number; tag: "strong" | "u" }[] = [];
   const tags = new Map<number, string>();
@@ -38,7 +42,7 @@ function formatLine(line: string, interpolate: (value: string) => string) {
   return {
     text: textParts.join(""),
     html: textParts
-      .map((part, index) => tags.get(index) ?? plainEmailHtml(part))
+      .map((_, index) => tags.get(index) ?? interpolateHtml(parts[index]))
       .join(""),
     formatted: tags.size > 0,
   };
@@ -48,14 +52,16 @@ function formatLine(line: string, interpolate: (value: string) => string) {
 export function formatEmailBody(
   template: string,
   interpolate = (value: string) => value,
+  interpolateHtml?: (value: string) => string,
 ) {
   const text: string[] = [];
   const html: string[] = [];
   let list = false;
-  let formatted = false;
+  let formatted = Boolean(interpolateHtml);
+  const renderHtml = interpolateHtml ?? ((value: string) => plainEmailHtml(interpolate(value)));
   for (const line of template.split(/\r?\n/)) {
     const bullet = /^\s*-\s+(.+)$/.exec(line);
-    const entry = formatLine(bullet ? bullet[1] : line, interpolate);
+    const entry = formatLine(bullet ? bullet[1] : line, interpolate, renderHtml);
     formatted ||= Boolean(bullet) || entry.formatted;
     text.push(bullet ? `- ${entry.text}` : entry.text);
     if (bullet) {

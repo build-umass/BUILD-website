@@ -59,11 +59,12 @@ const noticeSchema = z.object({
   previousEndsAt: z.iso.datetime().optional(), reason: z.literal("APPLICATION_DELETED").optional(),
 });
 
-async function claim(now: Date): Promise<InterviewNotification | undefined> {
+async function claim(now: Date, invitationsOnly: boolean): Promise<InterviewNotification | undefined> {
   const [notice] = await prisma.$queryRaw<InterviewNotification[]>`
     WITH next AS (
       SELECT n.id FROM "interview_notifications" n
       WHERE n.status IN ('PENDING', 'FAILED') AND n."availableAt" <= ${now} AND n.attempts < ${MAX_ATTEMPTS}
+        AND (NOT ${invitationsOnly} OR n.kind = 'INVITATION')
         AND NOT EXISTS (
           SELECT 1 FROM "interview_notifications" older
           WHERE older."bookingId" = n."bookingId" AND older.revision < n.revision
@@ -148,26 +149,51 @@ async function compose(
     const code = decryptInvitationCode(secret.ciphertext, deliveryKey(), invitationCipherContext(notice.participationId, notice.revision));
     const candidate = { id: notice.participationId, role: payload.role, fullName: payload.fullName, email: notice.recipientEmail };
     const interpolate = (part: string) => renderEmailTemplate(part, candidate, code);
-    const body = payload.bodyFormat
-      ? formatEmailBody(payload.bodyTemplate, interpolate)
-      : { text: interpolate(payload.bodyTemplate) };
     const roleLine = `Interview role: ${ROLE_LABELS[payload.role]}`;
+    const expiryLine = `Access expires: ${formatInterviewDateTime(invitation.expiresAt)}`;
     const details = [
       ...(hasInterviewCodePlaceholder(payload.bodyTemplate) ? [] : [`Your seven-digit code: ${code}`]),
-      `Access expires: ${formatInterviewDateTime(invitation.expiresAt)}`,
+      expiryLine,
     ];
     const portalText = `Interview portal: ${payload.portalUrl}`;
     const link = /^https?:\/\//i.test(payload.portalUrl)
       ? `Interview portal: <a href="${escapeEmailHtml(payload.portalUrl)}">${escapeEmailHtml(payload.portalUrl)}</a>`
       : plainEmailHtml(portalText);
+    const subject = renderEmailTemplate(payload.subjectTemplate, candidate).replace(/[\r\n]/g, " ");
+    if (payload.bodyFormat === "formatted-v2") {
+      const codeLine = `Your seven-digit code: ${code}`;
+      const accessText = [codeLine, roleLine, portalText, expiryLine].join("\n");
+      const accessHtml = [plainEmailHtml(codeLine), plainEmailHtml(roleLine), link, plainEmailHtml(expiryLine)].join("<br>");
+      const template = hasInterviewCodePlaceholder(payload.bodyTemplate)
+        ? payload.bodyTemplate
+        : `{{code}}\n\n${payload.bodyTemplate}`;
+      const body = formatEmailBody(
+        template,
+        (part) => renderEmailTemplate(part, candidate, accessText),
+        (part) => part.split(/({{\s*code\s*}})/g)
+          .map((segment, index) => index % 2 ? accessHtml : plainEmailHtml(interpolate(segment)))
+          .join(""),
+      );
+      return { ...fields, subject, ...body };
+    }
+    const body = payload.bodyFormat
+      ? formatEmailBody(payload.bodyTemplate, interpolate)
+      : { text: interpolate(payload.bodyTemplate) };
     return {
       ...fields,
-      subject: renderEmailTemplate(payload.subjectTemplate, candidate).replace(/[\r\n]/g, " "),
+      subject,
       text: [body.text, "", roleLine, portalText, ...details].join("\n"),
       ...(body.html && { html: `${body.html}<p>${plainEmailHtml(roleLine)}<br>${link}<br>${plainEmailHtml(details.join("\n"))}</p>` }),
     };
   }
 
+  if (notice.kind !== "BOOKING_CANCELLED") {
+    if (!notice.bookingId) return "SUPPRESSED";
+    const booking = await prisma.interviewBooking.findUnique({
+      where: { id: notice.bookingId }, select: { id: true },
+    });
+    if (!booking) return "SUPPRESSED";
+  }
   const payload = noticeSchema.parse(notice.payload);
   const action = notice.kind === "BOOKING_CONFIRMED" ? "confirmed" : notice.kind === "BOOKING_CHANGED" ? "updated" : "cancelled";
   const range = (start: string, end: string) => `${formatInterviewDateTime(start)} to ${formatInterviewDateTime(end)}`;
@@ -211,9 +237,10 @@ async function sendWithResend(mail: InterviewMail): Promise<ProviderOutcome> {
 }
 
 export async function drainInterviewOutbox(
-  { clock = () => new Date(), deliver = sendWithResend }: {
+  { clock = () => new Date(), deliver = sendWithResend, invitationsOnly = false }: {
     clock?: () => Date;
     deliver?: (mail: InterviewMail) => Promise<ProviderOutcome>;
+    invitationsOnly?: boolean;
   } = {},
 ) {
   if (!isEmailConfigured()) throw new InterviewError(503, "EMAIL_NOT_CONFIGURED", "Recruiting email is unavailable");
@@ -221,7 +248,7 @@ export async function drainInterviewOutbox(
   await reconcileStaleClaims(clock());
   const result = { sent: 0, failed: 0, uncertain: 0, expired: 0, suppressed: 0 };
   for (let index = 0; index < MAX_BATCH; index++) {
-    const notice = await claim(clock());
+    const notice = await claim(clock(), invitationsOnly);
     if (!notice) break;
 
     let mail: Awaited<ReturnType<typeof compose>>;

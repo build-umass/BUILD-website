@@ -99,7 +99,7 @@ export function getDefaultEmailTemplates(): EmailTemplate[] {
           : "BUILD UMass offer — {{position}}",
       body:
         kind === "interview"
-          ? "Hi {{firstName}},\n\nThank you for applying to BUILD UMass! We would like to invite you to interview for the {{position}} position. Our leadership team will follow up with interview details.\n\nBest,\nBUILD UMass"
+          ? "Hi {{firstName}},\n\nThank you for applying to BUILD UMass! We would like to invite you to interview for the {{position}} position. Our leadership team will follow up with interview details.\n\n{{code}}\n\nBest,\nBUILD UMass"
           : "Hi {{firstName}},\n\nCongratulations! We are pleased to offer you the {{position}} position at BUILD UMass. Our leadership team will follow up with next steps.\n\nBest,\nBUILD UMass",
     })),
   );

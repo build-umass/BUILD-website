@@ -45,7 +45,7 @@ test("account and invitation contention, expiry, reissue and retry persist safel
   await db.atsEmailTemplate.create({
     data: {
       role: "product_manager", kind: "interview", subject: "Synthetic PM invitation",
-      body: "Your custom code is **{{ code }}**. Keep it handy.\n- <u>Read the instructions</u>",
+      body: "**Interview access**\n{{ code }}\n- <u>Read the instructions</u>",
     },
   });
   let now = new Date("2099-01-14T18:00:00.000Z");
@@ -87,11 +87,13 @@ test("account and invitation contention, expiry, reissue and retry persist safel
     mail.text.match(/\b\d{7}\b/)[0],
   ]));
   const pmMail = messages.find(({ subject }) => subject === "Synthetic PM invitation");
-  assert.ok(pmMail.text.startsWith(`Your custom code is ${codesByRole.get("product_manager")}. Keep it handy.\n`));
-  assert.ok(pmMail.html.includes(`<strong>${codesByRole.get("product_manager")}</strong>`));
+  assert.ok(pmMail.text.startsWith(`Interview access\nYour seven-digit code: ${codesByRole.get("product_manager")}\nInterview role: Product Manager\n`));
+  assert.match(pmMail.text, /Access expires: [^\n]+\n- Read the instructions$/);
+  assert.match(pmMail.html, /^<strong>Interview access<\/strong><br>Your seven-digit code:/);
   assert.match(pmMail.html, /<ul><li><u>Read the instructions<\/u><\/li><\/ul>/);
   assert.match(pmMail.html, /<a href="https:\/\/build.example.test\/interview">/);
-  assert.doesNotMatch(pmMail.text, /Your seven-digit code|{{\s*code\s*}}/);
+  assert.doesNotMatch(pmMail.text, /{{\s*code\s*}}/);
+  assert.equal(pmMail.text.match(/Interview portal:/g).length, 1);
   assert.ok(messages.some(({ text }) => text.includes(`Your seven-digit code: ${codesByRole.get("software_developer")}`)));
   const login = (input) => signInPortal(input, "synthetic-campus", clock);
   function withCookie({ token, identity }) {

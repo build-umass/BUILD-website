@@ -22,7 +22,7 @@ type InvitationPayload = {
   portalUrl: string;
   subjectTemplate: string;
   bodyTemplate: string;
-  bodyFormat?: "formatted-v1";
+  bodyFormat?: "formatted-v1" | "formatted-v2";
 };
 
 export const invitationBatchSchema = z.union([
@@ -45,7 +45,7 @@ export function invitationCipherContext(participationId: string, revision: numbe
 }
 export const invitationPayloadSchema = z.object({
   role: z.enum(INTERVIEW_ROLES), fullName: z.string(), portalUrl: z.url(), subjectTemplate: z.string(), bodyTemplate: z.string(),
-  bodyFormat: z.literal("formatted-v1").optional(),
+  bodyFormat: z.enum(["formatted-v1", "formatted-v2"]).optional(),
 }).strict();
 
 async function readEligible(tx: Prisma.TransactionClient, periodId: string) {
@@ -175,7 +175,7 @@ async function issue(
   });
   const template = savedTemplate ?? getDefaultEmailTemplates().find((entry) => entry.role === role && entry.kind === "interview")!;
   const payload: InvitationPayload = {
-    role, fullName, portalUrl, subjectTemplate: template.subject, bodyTemplate: template.body, bodyFormat: "formatted-v1",
+    role, fullName, portalUrl, subjectTemplate: template.subject, bodyTemplate: template.body, bodyFormat: "formatted-v2",
   };
   await tx.interviewNotification.create({
     data: {

@@ -445,7 +445,7 @@ export default function AtsPipeline({
             tabIndex={activeRole === role ? 0 : -1}
             onClick={() => selectRole(role)}
             onKeyDown={(event) => handleRoleTabKeyDown(event, role)}
-            className={`border-b-2 px-2 py-3 text-sm font-semibold focus-visible:outline-build-red-600 ${activeRole === role ? "border-build-red-600 text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+            className={`rounded-b-none border-b-2 px-2 py-3 text-sm font-semibold focus-visible:outline-build-red-600 ${activeRole === role ? "border-build-red-600 text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}
           >
             {ROLE_LABELS[role]}s
           </Button>
