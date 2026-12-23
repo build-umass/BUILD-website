@@ -5,6 +5,7 @@ import { ROLE_LABELS } from "../../../../src/types/ats";
 import { INTERVIEW_ROLES } from "../../../../src/types/interview";
 import { InterviewError } from "../../../../src/server/interview/http";
 import { formatInterviewDateTime } from "../../../../src/lib/interview/time";
+import { escapeEmailHtml, formatEmailBody, plainEmailHtml } from "../../../../src/lib/email-format";
 import { prisma } from "../../prisma";
 import { hasInterviewCodePlaceholder, isDefinitiveEmailRejection, isEmailConfigured, renderEmailTemplate } from "../ats-email";
 import { decryptInvitationCode, deliveryKey } from "./credentials";
@@ -45,6 +46,7 @@ export interface InterviewMail {
   to: string;
   subject: string;
   text: string;
+  html?: string;
   idempotencyKey: string;
 }
 export type ProviderOutcome =
@@ -145,15 +147,24 @@ async function compose(
     const payload = invitationPayloadSchema.parse(notice.payload);
     const code = decryptInvitationCode(secret.ciphertext, deliveryKey(), invitationCipherContext(notice.participationId, notice.revision));
     const candidate = { id: notice.participationId, role: payload.role, fullName: payload.fullName, email: notice.recipientEmail };
+    const interpolate = (part: string) => renderEmailTemplate(part, candidate, code);
+    const body = payload.bodyFormat
+      ? formatEmailBody(payload.bodyTemplate, interpolate)
+      : { text: interpolate(payload.bodyTemplate) };
+    const roleLine = `Interview role: ${ROLE_LABELS[payload.role]}`;
+    const details = [
+      ...(hasInterviewCodePlaceholder(payload.bodyTemplate) ? [] : [`Your seven-digit code: ${code}`]),
+      `Access expires: ${formatInterviewDateTime(invitation.expiresAt)}`,
+    ];
+    const portalText = `Interview portal: ${payload.portalUrl}`;
+    const link = /^https?:\/\//i.test(payload.portalUrl)
+      ? `Interview portal: <a href="${escapeEmailHtml(payload.portalUrl)}">${escapeEmailHtml(payload.portalUrl)}</a>`
+      : plainEmailHtml(portalText);
     return {
       ...fields,
       subject: renderEmailTemplate(payload.subjectTemplate, candidate).replace(/[\r\n]/g, " "),
-      text: [
-        renderEmailTemplate(payload.bodyTemplate, candidate, code), "",
-        `Interview role: ${ROLE_LABELS[payload.role]}`, `Interview portal: ${payload.portalUrl}`,
-        ...(hasInterviewCodePlaceholder(payload.bodyTemplate) ? [] : [`Your seven-digit code: ${code}`]),
-        `Access expires: ${formatInterviewDateTime(invitation.expiresAt)}`,
-      ].join("\n"),
+      text: [body.text, "", roleLine, portalText, ...details].join("\n"),
+      ...(body.html && { html: `${body.html}<p>${plainEmailHtml(roleLine)}<br>${link}<br>${plainEmailHtml(details.join("\n"))}</p>` }),
     };
   }
 
@@ -182,7 +193,7 @@ async function sendWithResend(mail: InterviewMail): Promise<ProviderOutcome> {
         "Content-Type": "application/json",
         "Idempotency-Key": mail.idempotencyKey,
       },
-      body: JSON.stringify({ from: mail.from, to: [mail.to], subject: mail.subject, text: mail.text }),
+      body: JSON.stringify({ from: mail.from, to: [mail.to], subject: mail.subject, text: mail.text, ...(mail.html && { html: mail.html }) }),
       signal: AbortSignal.timeout(5000),
     });
     if (!response.ok) return {

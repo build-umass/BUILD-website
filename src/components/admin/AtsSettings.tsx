@@ -2,10 +2,10 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import React, { useEffect, useState } from "react";
 import { EmailTemplate, ROLE_LABELS } from "../../types/ats";
+import EmailTemplateMessage from "./EmailTemplateMessage";
 
 export default function AtsSettings({
   interviewEnabled = false,
@@ -135,10 +135,7 @@ export default function AtsSettings({
               </p>
             )}
             <div className="rounded-lg border border-border bg-muted/40 p-4 text-sm text-foreground">
-              <p>
-                Templates are plain text. Use these placeholders to personalize
-                each message:
-              </p>
+              <p>Use these placeholders to personalize each message.</p>
               <div className="mt-2 flex flex-wrap gap-2">
                 {[
                   "{{fullName}}",
@@ -183,25 +180,11 @@ export default function AtsSettings({
                           className="mt-1 block w-full font-normal"
                         />
                       </Label>
-                      <Label className="block text-sm font-semibold text-foreground">
-                        Message
-                        {template.kind === "interview" && (
-                          <span className="mt-1 block text-xs font-normal text-muted-foreground">
-                            Place <code>{"{{code}}"}</code> where the
-                            applicant’s seven-digit portal code should appear.
-                          </span>
-                        )}
-                        <Textarea
-                          required
-                          rows={10}
-                          maxLength={20000}
-                          value={template.body}
-                          onChange={(event) =>
-                            edit(index, { body: event.target.value })
-                          }
-                          className="mt-1 block w-full font-normal"
-                        />
-                      </Label>
+                      <EmailTemplateMessage
+                        value={template.body}
+                        onChange={(body) => edit(index, { body })}
+                        showInterviewCode={template.kind === "interview"}
+                      />
                     </CardContent>
                   </Card>
                 ))}

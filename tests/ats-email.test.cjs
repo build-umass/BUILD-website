@@ -6,6 +6,7 @@ const vm = require("node:vm");
 const ts = require("typescript");
 const { Prisma } = require("@prisma/client");
 const zod = require("zod");
+const { load } = require("./helpers/interview-db.cjs");
 
 // Execute the real TypeScript modules against in-memory Prisma and HTTP doubles.
 // No live database, Resend account, credentials, or additional test runner needed.
@@ -124,6 +125,7 @@ function emailHarness({
       "node:crypto": require("node:crypto"),
       zod,
       "../prisma": { prisma },
+      "../../../src/lib/email-format": load("src/lib/email-format.ts"),
       "../../../src/types/ats": {
         ROLE_LABELS: {
           software_developer: "Software Developer",
@@ -241,6 +243,20 @@ test("definitively rejected email retries its frozen payload and idempotency key
     h.calls[0].headers["Idempotency-Key"],
     h.calls[1].headers["Idempotency-Key"],
   );
+});
+
+test("formatted templates send safe HTML and plain text and keep both across retries", async () => {
+  const h = emailHarness({ responses: [429, 200] });
+  const applicant = { ...candidate, fullName: 'Alex <img src=x> **example**' };
+  h.stages.set(applicant.id, "OFFER");
+  const rich = { ...template, body: "**Hi {{fullName}}**\n- <u>Read the details</u>\n- Reply to confirm" };
+  assert.equal(await h.api.deliverCandidateEmail(applicant, "offer", rich), "failed");
+  const payload = JSON.parse(h.calls[0].body);
+  assert.equal(payload.text, 'Hi Alex <img src=x> **example**\n- Read the details\n- Reply to confirm');
+  assert.match(payload.html, /<strong>Hi Alex &lt;img src=x&gt; \*\*example\*\*<\/strong>/);
+  assert.match(payload.html, /<ul><li><u>Read the details<\/u><\/li><li>Reply to confirm<\/li><\/ul>/);
+  assert.equal(await h.api.deliverCandidateEmail(applicant, "offer", template), "sent");
+  assert.deepEqual(JSON.parse(h.calls[1].body), payload);
 });
 
 test("a rejected send can retry with the current sender and a new idempotency key", async () => {
