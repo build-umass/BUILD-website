@@ -282,6 +282,17 @@ test(
         await waitFor("document.querySelector('[role=tab][aria-selected=true]')?.textContent === 'Pipeline'");
         const readStages = `[...document.querySelectorAll('[aria-label="Candidate pipeline"] section')].map(column => column.getAttribute('aria-label'))`;
         await waitFor(`(${readStages}).length === 6`);
+        const scrolling = await page.evaluate(`(() => {
+          const board = document.querySelector('[aria-label="Candidate pipeline"]');
+          board.scrollLeft = board.scrollWidth;
+          const result = {
+            boardScrolled: board.scrollLeft > 0,
+            pageOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          };
+          board.scrollLeft = 0;
+          return result;
+        })()`);
+        assert.deepEqual(scrolling, { boardScrolled: true, pageOverflow: 0 });
         await page.evaluate(`(() => {
           const controls = document.querySelector('[aria-label="Visible pipeline stages"]');
           for (const button of controls.querySelectorAll('button[aria-pressed]')) {
