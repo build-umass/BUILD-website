@@ -93,8 +93,9 @@ export default function EmailTemplateMessage({
       <Label htmlFor={id}>Message</Label>
       {showInterviewCode && (
         <p className="text-xs text-muted-foreground">
-          Place <code>{"{{code}}"}</code> where the applicant’s seven-digit
-          portal code should appear.
+          Place <code>{"{{code}}"}</code> on its own line to insert the
+          seven-digit code, interview role, portal link, and expiration. If
+          omitted, the details appear before the message.
         </p>
       )}
       <div

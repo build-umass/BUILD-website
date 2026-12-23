@@ -197,6 +197,18 @@ export async function savePeriod(input: SavePeriodRequest): Promise<InterviewPer
     }
     requireOpen(period);
     if (input.action === "close") {
+      await tx.$executeRaw`
+        WITH removed AS (
+          DELETE FROM "interview_bookings"
+          WHERE "periodId" = ${period.id} AND status IN ('SCHEDULED', 'IN_PROGRESS')
+          RETURNING id
+        )
+        UPDATE "interview_notifications"
+        SET status = 'SUPPRESSED', "updatedAt" = CURRENT_TIMESTAMP
+        WHERE "bookingId" IN (SELECT id FROM removed)
+          AND kind IN ('BOOKING_CONFIRMED', 'BOOKING_CHANGED')
+          AND status IN ('PENDING', 'FAILED')
+      `;
       return toView(await tx.interviewPeriod.update({
         where: { id: period.id },
         data: { isOpen: false, inputRevision: { increment: 1 } },
