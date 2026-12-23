@@ -521,7 +521,7 @@ export default function AtsPipeline({
             role="region"
             aria-label="Candidate pipeline"
             tabIndex={0}
-            className="w-full min-w-0 max-w-full overflow-x-auto overscroll-x-none pb-4 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-build-red-600"
+            className="relative w-full min-w-0 max-w-full overflow-x-auto overscroll-x-none pb-4 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-build-red-600"
           >
             <div
               key={activeRole}
