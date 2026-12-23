@@ -41,10 +41,11 @@ async function waitForAvailability(page, expression) {
 }
 
 function availablePoints(page, count) {
-  return waitForAvailability(page, `(() => {
+  return waitForAvailability(page, `(async () => {
     const slots = [...document.querySelectorAll('button[data-availability-slot]:enabled')];
     if (slots.length !== ${count}) return false;
     slots[0].scrollIntoView({block: 'center'});
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     return slots.map(slot => {
       const rect = slot.getBoundingClientRect();
       return { x: Math.round(rect.left + rect.width / 2), y: Math.round(rect.top + rect.height / 2) };
@@ -303,6 +304,28 @@ test(
           return true;
         })()`);
         await waitFor("document.querySelectorAll('main textarea').length === 4");
+        await page.evaluate(`(() => {
+          const field = document.querySelector('main textarea');
+          const card = field.closest('[data-slot="card"]');
+          field.setSelectionRange(0, 2);
+          [...card.querySelectorAll('button')].find(button => button.textContent === 'Bold').click();
+        })()`);
+        await waitFor("document.querySelector('main textarea').value.startsWith('**')");
+        await page.evaluate(`(() => {
+          const field = document.querySelector('main textarea');
+          const card = field.closest('[data-slot="card"]');
+          field.setSelectionRange(2, 4);
+          [...card.querySelectorAll('button')].find(button => button.textContent === 'Underline').click();
+        })()`);
+        await waitFor(`!!document.querySelector('main details strong u')`);
+        await page.evaluate(`(() => {
+          const field = document.querySelector('main textarea');
+          const card = field.closest('[data-slot="card"]');
+          field.setSelectionRange(0, 2);
+          [...card.querySelectorAll('button')].find(button => button.textContent === 'Bullets').click();
+          card.querySelector('details').open = true;
+        })()`);
+        await waitFor(`!!document.querySelector('main details[open] li strong u')`);
         await chooseSection("waitlist");
         await waitFor(`(() => {
           const remove = document.querySelector('main table button[title="Delete"]');

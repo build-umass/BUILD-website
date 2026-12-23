@@ -177,6 +177,7 @@ model AtsEmailDelivery {
   recipient     String
   subject       String
   body          String
+  bodyHtml      String?
   providerId    String?
   error         String?
   createdAt     DateTime  @default(now())

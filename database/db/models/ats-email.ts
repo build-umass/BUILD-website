@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "../prisma";
+import { formatEmailBody } from "../../../src/lib/email-format";
 import { ROLE_LABELS } from "../../../src/types/ats";
 import type {
   CandidateRole,
@@ -23,11 +24,16 @@ interface EmailCandidate {
   email: string;
 }
 
-export function hasValidPlaceholders(value: string, allowCode = false): boolean {
+export function hasValidPlaceholders(
+  value: string,
+  allowCode = false,
+): boolean {
   // Reject incomplete, nested, and unsupported template expressions.
   return !value
     .replace(
-      allowCode ? /{{\s*(fullName|firstName|position|email|code)\s*}}/g : /{{\s*(fullName|firstName|position|email)\s*}}/g,
+      allowCode
+        ? /{{\s*(fullName|firstName|position|email|code)\s*}}/g
+        : /{{\s*(fullName|firstName|position|email)\s*}}/g,
       "",
     )
     .match(/[{}]/);
@@ -51,11 +57,7 @@ export const emailTemplateSchema = z
         (subject) => hasValidPlaceholders(subject),
         `Use only ${placeholders.join(", ")} placeholders`,
       ),
-    body: z
-      .string()
-      .trim()
-      .min(1)
-      .max(20000),
+    body: z.string().trim().min(1).max(20000),
   })
   .strict()
   .refine(
@@ -196,6 +198,9 @@ export async function deliverCandidateEmail(
     if (claim.count !== 1) return "skipped";
     delivery = { ...delivery, sender };
   } else {
+    const message = formatEmailBody(template.body, (part) =>
+      renderEmailTemplate(part, candidate),
+    );
     try {
       delivery = await prisma.atsEmailDelivery.create({
         data: {
@@ -207,7 +212,8 @@ export async function deliverCandidateEmail(
             /[\r\n]/g,
             " ",
           ),
-          body: renderEmailTemplate(template.body, candidate),
+          body: message.text,
+          bodyHtml: message.html,
         },
       });
     } catch (error) {
@@ -239,6 +245,7 @@ export async function deliverCandidateEmail(
         to: [delivery.recipient],
         subject: delivery.subject,
         text: delivery.body,
+        ...(delivery.bodyHtml ? { html: delivery.bodyHtml } : {}),
       }),
       signal: controller.signal,
     });

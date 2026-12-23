@@ -346,7 +346,7 @@ export default function Contact() {
                       Email
                     </h3>
                     <a
-                      href="mailto:jonliu@umass.edu"
+                      href="mailto:build.umass@gmail.com"
                       className="text-red-600 font-source-sans hover:text-red-700"
                     >
                       build.umass@gmail.com
