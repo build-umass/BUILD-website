@@ -1,0 +1,37 @@
+{
+  "signIn": {
+    "candidate": {"kind": "candidate", "code": "0123456"},
+    "pm": {"identity": {"kind": "candidate", "role": "product_manager", "expiresAt": "2027-01-17T05:00:00.000Z"}},
+    "sd": {"identity": {"kind": "candidate", "role": "software_developer", "expiresAt": "2027-01-17T05:00:00.000Z"}},
+    "interviewer": {"identity": {"kind": "interviewer", "name": "Morgan Example", "permittedRoles": ["product_manager"], "expiresAt": "2027-01-16T22:00:00.000Z"}}
+  },
+  "availability": {
+    "request": {"periodId": "winter", "gridVersion": 1, "availabilityVersion": 0, "slotIds": ["nine"]},
+    "saved": {
+      "periodId": "winter", "gridVersion": 1, "availabilityVersion": 1,
+      "slots": [{"id": "nine", "date": "2027-01-16", "startsAt": "2027-01-16T14:00:00.000Z", "endsAt": "2027-01-16T14:30:00.000Z"}],
+      "slotIds": ["nine"], "submittedAt": "2027-01-14T18:00:00.000Z",
+      "editable": false, "requiredSlotIds": []
+    }
+  },
+  "candidateViews": [
+    {"kind": "candidate", "role": "product_manager", "status": "NEEDS_AVAILABILITY", "slot": null},
+    {"kind": "candidate", "role": "software_developer", "status": "AWAITING_BOOKING", "slot": null},
+    {"kind": "candidate", "role": "product_manager", "status": "SCHEDULED", "slot": {"id": "nine", "date": "2027-01-16", "startsAt": "2027-01-16T14:00:00.000Z", "endsAt": "2027-01-16T14:30:00.000Z"}},
+    {"kind": "candidate", "role": "software_developer", "status": "CANCELLED", "slot": null}
+  ],
+  "bookingStates": [
+    {"id": "b1", "candidateName": "Alex Example", "role": "product_manager", "slot": {"id": "nine", "date": "2027-01-16", "startsAt": "2027-01-16T14:00:00.000Z", "endsAt": "2027-01-16T14:30:00.000Z"}, "status": "SCHEDULED", "version": 1},
+    {"id": "b2", "candidateName": "Sam Example", "role": "software_developer", "slot": {"id": "ten", "date": "2027-01-16", "startsAt": "2027-01-16T15:00:00.000Z", "endsAt": "2027-01-16T15:30:00.000Z"}, "status": "IN_PROGRESS", "version": 2},
+    {"id": "b3", "candidateName": "Sky Example", "role": "product_manager", "slot": {"id": "eleven", "date": "2027-01-16", "startsAt": "2027-01-16T16:00:00.000Z", "endsAt": "2027-01-16T16:30:00.000Z"}, "status": "COMPLETED", "version": 3},
+    {"id": "b4", "candidateName": "Drew Example", "role": "software_developer", "slot": {"id": "noon", "date": "2027-01-16", "startsAt": "2027-01-16T17:00:00.000Z", "endsAt": "2027-01-16T17:30:00.000Z"}, "status": "CANCELLED", "version": 2}
+  ],
+  "errors": {
+    "unauthenticated": {"status": 401, "body": {"code": "UNAUTHORIZED", "error": "Unauthorized"}},
+    "wrongRole": {"status": 403, "body": {"code": "FORBIDDEN", "error": "Access denied"}},
+    "assignment": {"status": 404, "body": {"code": "BOOKING_NOT_FOUND", "error": "Interview booking not found"}},
+    "stale": {"status": 409, "body": {"code": "STALE_AVAILABILITY", "error": "Availability has changed. Refresh and try again."}},
+    "invalid": {"status": 422, "body": {"code": "INVALID_INPUT", "error": "Select available times", "fields": {"slotIds": ["Select at least one time"]}}},
+    "throttled": {"status": 429, "body": {"code": "TOO_MANY_ATTEMPTS", "error": "Try again later"}}
+  }
+}

@@ -7,11 +7,12 @@ import { useRouter } from 'next/router';
 
 export default function MyApp({ Component, pageProps: { session, ...pageProps } }: AppProps) {
   const router = useRouter();
-  const isAdminPage = router.pathname === '/admin';
+  const interview = router.pathname === '/interview' || router.pathname.startsWith('/interview/');
+  if (interview) return <Component {...pageProps} />;
 
   return (
     <SessionProvider session={session}>
-      {isAdminPage ? (
+      {router.pathname === '/admin' ? (
         <Component {...pageProps} />
       ) : (
         <MainLayout>
